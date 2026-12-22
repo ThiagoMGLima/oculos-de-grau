@@ -34,7 +34,7 @@ packages/db     → esquema Drizzle e migrations
 | --- | --- |
 | Monorepo | pnpm workspaces + Turborepo, TypeScript em tudo |
 | App do cliente | React Native + Expo (development builds), EAS Build/Update, react-native-vision-camera |
-| Medição | Expo Module próprio (Swift/Kotlin): MediaPipe Tasks Vision (Face Landmarker) + ARKit nos iPhones com Face ID |
+| Medição | Expo Module próprio (Swift; Kotlin quando vier o Android): MediaPipe Tasks Vision (Face Landmarker) + ARKit nos iPhones com Face ID. A lógica da medição fica em TypeScript no próprio módulo; o nativo só entrega os dados de cada quadro |
 | Painel web | Next.js + Tailwind + shadcn/ui, perfis: dono e atendente da ótica, admin e suporte da plataforma |
 | API | Node.js + Fastify + tRPC; REST para webhooks |
 | Banco | PostgreSQL + Drizzle ORM |
@@ -50,7 +50,7 @@ packages/db     → esquema Drizzle e migrations
 | Hospedagem | Fly.io `gru` (API, worker, painel) + Fly Managed Postgres `gru` |
 | CI | GitHub (privado) + GitHub Actions: lint, typecheck e testes |
 | Idioma | Só pt-BR |
-| Aparelhos | iOS 16+ e Android 8 (API 26)+ |
+| Aparelhos | MVP só iOS 16+ (ADR 0013); Android 8 (API 26)+ na expansão |
 
 ## Domínio (`packages/domain`)
 
@@ -94,7 +94,7 @@ Método de escala: ARKit (profundidade) nos iPhones com Face ID e MediaPipe nos 
 
 - Pelo menos 30 pessoas, variando idade, formato de rosto e tom de pele.
 - Referência: pupilômetro da ótica ou medida do cliente do projeto.
-- Pelo menos 2 aparelhos por pessoa (um iPhone com Face ID e um Android intermediário), cada método de escala.
+- Pelo menos 2 iPhones por pessoa, com os dois métodos de escala em cada (os iPhones com Face ID também rodam a escala pela íris, que é a dos iPhones sem Face ID). Se possível, incluir um iPhone SE.
 - Métricas: erro médio absoluto, % dentro de ±1 mm na DP e ±0,5 mm por DNP, gráfico de Bland-Altman; resultados por método e por aparelho.
 - Critério de aprovação definido pelo cliente do projeto **antes** do teste.
 - Fotos guardadas só durante o teste, com consentimento.
@@ -140,6 +140,8 @@ Método de escala: ARKit (profundidade) nos iPhones com Face ID e MediaPipe nos 
 | 3 | App do cliente: vitrine, receita com IA, medição, checkout | Fluxo de compra completo |
 | 4 | Pagamento com divisão, frete, notificações, repasse | Operação ponta a ponta |
 | 5 | Staging com as óticas, ajustes, piloto em São Paulo | Piloto no ar |
+
+O Android (app e lado Kotlin do módulo de medição) vem depois do piloto (ADR 0013).
 
 ## Fora do sistema no MVP
 

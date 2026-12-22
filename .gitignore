@@ -1,0 +1,28 @@
+node_modules/
+.turbo/
+dist/
+coverage/
+*.log
+.DS_Store
+.env
+.env.*
+!.env.example
+
+# Expo / React Native
+.expo/
+apps/mobile/ios/
+apps/mobile/android/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Dados do teste de precisão (dados de saúde e fotos: nunca no git)
+tools/teste-precisao/dados/
+
+# Saídas de build nativo (Gradle/Kotlin)
+**/android/build/
+**/android/.gradle/
+.gradle/
+.kotlin/

@@ -1,0 +1,4 @@
+export { default as Medicao } from './src/MedicaoModule';
+export { default as MedicaoView } from './src/MedicaoView';
+export * from './src/Medicao.types';
+export * from './src/nucleo';

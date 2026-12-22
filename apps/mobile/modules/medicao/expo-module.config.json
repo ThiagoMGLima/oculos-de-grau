@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["MedicaoModule"]
+  },
+  "android": {
+    "modules": ["br.com.oculos.medicao.MedicaoModule"]
+  }
+}
