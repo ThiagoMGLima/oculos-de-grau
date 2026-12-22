@@ -77,6 +77,7 @@ Nada aqui é compromisso: cada item precisa ser validado (demanda, custo, viabil
 - **Avaliações** de óticas e produtos: entram quando houver óticas suficientes para o cliente comparar (no piloto serão 3 a 5).
 - **Cupons e promoções completos**: no MVP haverá, no máximo, um cupom simples de lançamento.
 - **Avisos por WhatsApp**: no MVP, as atualizações do pedido vão por notificação no app e por e-mail.
+- **Entrega no mesmo dia por motoboy** (por exemplo via Lalamove, que tem API em São Paulo): no MVP, o frete é pelo Melhor Envio (Correios, Jadlog, Loggi etc.) e quem tem pressa pode retirar na ótica.
 
 ---
 
