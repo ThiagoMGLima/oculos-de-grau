@@ -26,6 +26,12 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "plugins": []
+    "plugins": [],
+    "extra": {
+      "eas": {
+        "projectId": "5f70cd5c-4027-482b-b294-cb28dbed52ac"
+      }
+    },
+    "owner": "taronky"
   }
 }
