@@ -39,3 +39,7 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# web: arquivos do MediaPipe copiados por scripts/copiar-mediapipe.mjs
+/public/mediapipe
+/dist

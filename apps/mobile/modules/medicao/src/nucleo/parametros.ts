@@ -17,7 +17,13 @@ export type Parametros = {
   ponteAFrenteDasPupilasMm: number;
 
   // Checagens em tempo real
+  /** Limite de guinada e rolagem. */
   anguloMaximoGraus: number;
+  /**
+   * Limite de arfagem (cabeça para cima ou para baixo). Separado porque pesa
+   * pouco na DNP, que é horizontal, enquanto a guinada distorce OD × OE.
+   */
+  arfagemMaximaGraus: number;
   aberturaMinimaOlho: number;
   distanciaMinimaMm: number;
   distanciaMaximaMm: number;
@@ -44,6 +50,7 @@ export const PARAMETROS_PADRAO: Parametros = {
   ponteAFrenteDasPupilasMm: 12,
 
   anguloMaximoGraus: 5,
+  arfagemMaximaGraus: 5,
   aberturaMinimaOlho: 0.6,
   distanciaMinimaMm: 300,
   distanciaMaximaMm: 500,

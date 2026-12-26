@@ -24,6 +24,15 @@ describe('checarQuadro', () => {
     expect(checar({ rolagem: 5.5 })).toContain('rosto_virado');
   });
 
+  it('arfagem tem limite próprio (pesa pouco na DNP, que é horizontal)', () => {
+    const q = rostoSintetico();
+    const comArfagem = (arfagem: number) => ({ ...q, rosto: { ...q.rosto!, pose: { ...q.rosto!.pose, arfagem } } });
+    expect(checarQuadro(comArfagem(6), PARAMETROS_PADRAO)).toContain('rosto_virado');
+    const folgado = { ...PARAMETROS_PADRAO, arfagemMaximaGraus: 15 };
+    expect(checarQuadro(comArfagem(12), folgado)).not.toContain('rosto_virado');
+    expect(checarQuadro(comArfagem(16), folgado)).toContain('rosto_virado');
+  });
+
   it('reprova olhos fechados ou semicerrados', () => {
     expect(checar({ abertura: 0.3 })).toContain('olhos_fechados');
   });

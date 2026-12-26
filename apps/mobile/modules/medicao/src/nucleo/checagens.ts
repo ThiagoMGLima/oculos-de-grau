@@ -19,7 +19,10 @@ export function checarQuadro(quadro: QuadroBruto, parametros: Parametros): Probl
 
   const problemas: Problema[] = [];
   const { guinada, arfagem, rolagem } = rosto.pose;
-  if (Math.max(Math.abs(guinada), Math.abs(arfagem), Math.abs(rolagem)) > parametros.anguloMaximoGraus) {
+  if (
+    Math.max(Math.abs(guinada), Math.abs(rolagem)) > parametros.anguloMaximoGraus ||
+    Math.abs(arfagem) > parametros.arfagemMaximaGraus
+  ) {
     problemas.push('rosto_virado');
   }
 
