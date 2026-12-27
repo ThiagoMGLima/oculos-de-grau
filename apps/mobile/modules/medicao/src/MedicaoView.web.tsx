@@ -202,6 +202,7 @@ export default function MedicaoView({
           // O vídeo cru da câmera frontal não é espelhado: OD à esquerda, como o núcleo espera.
           const saida = detector.detectForVideo(v, t);
           if (tela.current) desenharMalha(tela.current, v, callbacks.current.malha ? saida : null);
+          // O quadro na tela é o mesmo que foi analisado: a malha nunca fica atrasada em relação ao olho.
           callbacks.current.onQuadro(
             montarQuadro({
               t,
@@ -252,8 +253,11 @@ export default function MedicaoView({
 }
 
 /**
- * Desenha a malha do rosto sobre a prévia, espelhada e com o mesmo corte do
- * object-fit: cover do vídeo. Com saida null, só limpa.
+ * Desenha no canvas o próprio quadro analisado e a malha por cima, espelhados
+ * e com o mesmo corte do object-fit: cover do vídeo. Assim a malha fica colada
+ * no rosto mesmo com movimento: o <video> ao vivo, por baixo, sempre está um
+ * pouco à frente do quadro que o detector acabou de ver. Com saida null, só
+ * limpa e deixa o vídeo ao vivo aparecer.
  */
 function desenharMalha(tela: HTMLCanvasElement, v: HTMLVideoElement, saida: FaceLandmarkerResult | null) {
   const largura = tela.clientWidth;
@@ -266,12 +270,21 @@ function desenharMalha(tela: HTMLCanvasElement, v: HTMLVideoElement, saida: Face
   const ctx = tela.getContext('2d')!;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, largura, altura);
-  const pontos = saida?.faceLandmarks[0];
-  if (!pontos) return;
+  if (!saida) return;
 
   const escala = Math.max(largura / v.videoWidth, altura / v.videoHeight);
   const dx = (largura - v.videoWidth * escala) / 2;
   const dy = (altura - v.videoHeight * escala) / 2;
+
+  // O quadro analisado, espelhado como a prévia (o detector leu este mesmo quadro).
+  ctx.save();
+  ctx.translate(largura, 0);
+  ctx.scale(-1, 1);
+  ctx.drawImage(v, dx, dy, v.videoWidth * escala, v.videoHeight * escala);
+  ctx.restore();
+
+  const pontos = saida.faceLandmarks[0];
+  if (!pontos) return;
   const px = (i: number) => largura - (dx + pontos[i].x * v.videoWidth * escala);
   const py = (i: number) => dy + pontos[i].y * v.videoHeight * escala;
 
