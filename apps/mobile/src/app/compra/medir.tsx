@@ -3,9 +3,10 @@ import { useCallback, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Aviso, Botao, Cartao, Etiqueta, Paragrafo, Tela, Titulo, estilos as base } from '@/demo/componentes/ui';
+import { CamposDnp, textoMm } from '@/demo/componentes/campos-dnp';
+import { Aviso, Botao, Cartao, Etiqueta, Paragrafo, Rotulo, Tela, Titulo, estilos as base } from '@/demo/componentes/ui';
 import { useDemo } from '@/demo/estado';
-import { formatarMm } from '@/demo/regras';
+import { dnpValida, formatarMm, lerMm } from '@/demo/regras';
 import { cores, espaco, LARGURA_MAXIMA, raio } from '@/demo/tema';
 import {
   criarSessao,
@@ -42,6 +43,9 @@ export default function TelaMedir() {
   const [estado, setEstado] = useState<EstadoSessao | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [resultado, setResultado] = useState<ResultadoMetodo | null>(null);
+  // Valores do resultado, editáveis na própria tela de conclusão.
+  const [dnpOD, setDnpOD] = useState('');
+  const [dnpOE, setDnpOE] = useState('');
   const sessao = useRef<Sessao | null>(null);
   // ?depurar=1 mostra os números de cada quadro, para calibrar no aparelho.
   const depurar = useLocalSearchParams<{ depurar?: string }>().depurar === '1';
@@ -71,21 +75,29 @@ export default function TelaMedir() {
     setEstado(novo);
     if (novo.concluida) {
       const r = s.resultado();
+      const medido = r.profundidade ?? r.iris ?? null;
       sessao.current = null;
-      setResultado(r.profundidade ?? r.iris ?? null);
+      setResultado(medido);
+      setDnpOD(medido ? textoMm(medido.dnpOD) : '');
+      setDnpOE(medido ? textoMm(medido.dnpOE) : '');
       setFase('resultado');
     }
   }, []);
 
+  const od = lerMm(dnpOD);
+  const oe = lerMm(dnpOE);
+  const validas = dnpValida(od) && dnpValida(oe);
+  const alteradas = !!resultado && validas && (od !== resultado.dnpOD || oe !== resultado.dnpOE);
+
   function usarMedidas() {
-    if (!resultado) return;
+    if (!resultado || !validas) return;
     atualizarCompra({
       medidas: {
-        dnpOD: resultado.dnpOD,
-        dnpOE: resultado.dnpOE,
+        dnpOD: od,
+        dnpOE: oe,
         origem: 'app',
         confianca: resultado.confianca,
-        alteradaPeloCliente: false,
+        alteradaPeloCliente: alteradas,
       },
     });
     voltar();
@@ -127,7 +139,7 @@ export default function TelaMedir() {
       <Tela
         rodape={
           <>
-            <Botao titulo="Usar estas medidas" onPress={usarMedidas} desabilitado={!resultado} />
+            <Botao titulo="Usar estas medidas" onPress={usarMedidas} desabilitado={!resultado || !validas} />
             <Botao titulo="Medir de novo" variante="texto" onPress={comecar} />
           </>
         }
@@ -141,31 +153,31 @@ export default function TelaMedir() {
         </View>
         {resultado && (
           <Cartao>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-around', paddingVertical: espaco.sm }}>
-              {(
-                [
-                  ['DNP OD', resultado.dnpOD],
-                  ['DNP OE', resultado.dnpOE],
-                  ['DP', resultado.dp],
-                ] as const
-              ).map(([rotulo, valor]) => (
-                <View key={rotulo} style={{ alignItems: 'center', gap: 2 }}>
-                  <Text style={base.rotulo}>{rotulo}</Text>
-                  <Text style={base.titulo}>{formatarMm(valor)}</Text>
-                </View>
-              ))}
-            </View>
-            <View style={{ alignItems: 'center' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Rotulo>Confira suas medidas</Rotulo>
               <Etiqueta texto={TEXTO_CONFIANCA[resultado.confianca]} tom={TOM_CONFIANCA[resultado.confianca]} />
             </View>
+            <CamposDnp od={dnpOD} oe={dnpOE} aoMudarOD={setDnpOD} aoMudarOE={setDnpOE} />
+            <View style={estilos.linhaDp}>
+              <Text style={base.corpo}>DP (soma das duas)</Text>
+              <Text style={[base.corpo, base.forte]}>{validas ? formatarMm(od + oe) : '–'}</Text>
+            </View>
+            <Text style={base.pequeno}>
+              ✏️ Toque num valor para ajustar. Se você já tem as medidas da ótica, pode usá-las aqui.
+            </Text>
+            {alteradas && (
+              <Aviso tom="primario">
+                Você alterou o valor medido ({formatarMm(resultado.dnpOD)} / {formatarMm(resultado.dnpOE)}). A ótica
+                será avisada e confere antes de produzir as lentes.
+              </Aviso>
+            )}
           </Cartao>
         )}
         {resultado?.confianca === 'baixa' && (
           <Aviso>A medição oscilou bastante. Tente de novo, parado e num lugar bem iluminado.</Aviso>
         )}
         <Paragrafo suave>
-          DNP é a distância do centro do nariz até cada pupila; DP é a soma das duas. A ótica confere esses valores
-          antes de produzir as lentes.
+          DNP é a distância do centro do nariz até cada pupila; DP é a soma das duas.
         </Paragrafo>
       </Tela>
     );
@@ -179,7 +191,9 @@ export default function TelaMedir() {
       ? 'Abrindo a câmera…'
       : problema
         ? MENSAGENS[problema]
-        : 'Perfeito, fique parado…';
+        : estado.preparo < 1
+          ? 'Ótimo! Segure assim…'
+          : 'Medindo… continue parado';
 
   return (
     <View style={estilos.camera}>
@@ -250,6 +264,13 @@ const estilos = StyleSheet.create({
   barra: { height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.3)', overflow: 'hidden' },
   barraCheia: { height: '100%', backgroundColor: '#5fd39b', borderRadius: 4 },
   cancelar: { alignSelf: 'center', paddingVertical: espaco.sm, paddingHorizontal: espaco.xl },
+  linhaDp: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingTop: espaco.sm,
+    borderTopWidth: 1,
+    borderTopColor: cores.borda,
+  },
   check: {
     width: 64,
     height: 64,

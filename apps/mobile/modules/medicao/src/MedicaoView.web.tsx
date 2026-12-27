@@ -12,6 +12,14 @@ import { montarQuadro } from './web/quadro-web';
 
 /** Intervalo mínimo entre quadros analisados (~15 por segundo). */
 const INTERVALO_MS = 66;
+/** Quanto tempo o tamanho do vídeo precisa ficar igual para a câmera ser considerada pronta. */
+const TAMANHO_ESTAVEL_MS = 400;
+/**
+ * No iPhone o primeiro quadro às vezes chega deitado e só depois gira, o que
+ * aparece como um zoom forte que some sozinho. Com a tela em pé, espera até
+ * isto o vídeo ficar em pé também antes de mostrá-lo.
+ */
+const ESPERA_ORIENTACAO_MS = 1500;
 
 export default function MedicaoView({
   ativa,
@@ -21,6 +29,7 @@ export default function MedicaoView({
   ref,
 }: MedicaoViewProps & { ref?: React.Ref<MedicaoViewRef> }) {
   const video = React.useRef<HTMLVideoElement>(null);
+  const [pronta, setPronta] = React.useState(false);
   const callbacks = React.useRef({ onQuadro, onErro });
   callbacks.current = { onQuadro, onErro };
 
@@ -75,11 +84,34 @@ export default function MedicaoView({
         v.srcObject = stream;
         await v.play();
 
+        const inicio = performance.now();
+        let tamanho = '';
+        let tamanhoDesde = inicio;
+        let estavel = false;
+        // Só analisa (e só mostra) depois que o tamanho do vídeo parou de mudar.
+        const cameraPronta = (agora: number) => {
+          if (estavel) return true;
+          const atual = `${v.videoWidth}x${v.videoHeight}`;
+          if (atual !== tamanho) {
+            tamanho = atual;
+            tamanhoDesde = agora;
+            return false;
+          }
+          const telaEmPe = window.innerHeight > window.innerWidth;
+          const videoEmPe = v.videoHeight > v.videoWidth;
+          if (agora - tamanhoDesde < TAMANHO_ESTAVEL_MS) return false;
+          if (telaEmPe !== videoEmPe && agora - inicio < ESPERA_ORIENTACAO_MS) return false;
+          estavel = true;
+          setPronta(true);
+          return true;
+        };
+
         const passo = () => {
           if (cancelado) return;
           quadroPendente = requestAnimationFrame(passo);
           const agora = performance.now();
           if (agora - ultimo < INTERVALO_MS || v.readyState < 2 || !v.videoWidth) return;
+          if (!cameraPronta(agora)) return;
           ultimo = agora;
           // O MediaPipe exige timestamps estritamente crescentes.
           const t = Math.max(agora, ultimoTimestamp + 1);
@@ -129,6 +161,8 @@ export default function MedicaoView({
           width: '100%',
           height: '100%',
           objectFit: 'cover',
+          opacity: pronta ? 1 : 0,
+          transition: 'opacity 200ms',
           // Prévia como espelho, que é o que a pessoa espera ver; a análise usa o vídeo cru.
           transform: 'scaleX(-1)',
         }}

@@ -31,6 +31,12 @@ export type Parametros = {
   luminanciaMaxima: number;
   /** Desvio máximo da ponte do nariz em relação ao centro óptico, em fração da largura da imagem. */
   descentralizacaoMaxima: number;
+  /**
+   * Tempo que o rosto precisa ficar bem posicionado antes de os quadros
+   * contarem, em ms. Evita medir enquanto a pessoa ainda se ajeita; volta a
+   * valer sempre que algum quadro falha nas checagens.
+   */
+  preparoMs: number;
 
   // Agregação
   quadrosAlvo: number;
@@ -57,6 +63,7 @@ export const PARAMETROS_PADRAO: Parametros = {
   luminanciaMinima: 0.25,
   luminanciaMaxima: 0.85,
   descentralizacaoMaxima: 0.15,
+  preparoMs: 1500,
 
   quadrosAlvo: 30,
   limiteOutlier: 3,

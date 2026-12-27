@@ -12,4 +12,7 @@ export const PARAMETROS_WEB: Parametros = {
   arfagemMaximaGraus: 15,
   distanciaMinimaMm: 250,
   distanciaMaximaMm: 600,
+  // A prévia é cortada para caber na tela: com a tolerância nativa, o rosto
+  // podia estar meio fora do oval e mesmo assim ser aceito.
+  descentralizacaoMaxima: 0.1,
 };

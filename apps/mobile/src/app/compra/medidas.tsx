@@ -2,10 +2,10 @@ import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
+import { CamposDnp, textoMm as mm } from '@/demo/componentes/campos-dnp';
 import {
   Aviso,
   Botao,
-  Campo,
   Cartao,
   Etapas,
   Etiqueta,
@@ -16,12 +16,11 @@ import {
   estilos as base,
 } from '@/demo/componentes/ui';
 import { useDemo } from '@/demo/estado';
-import { DNP_MAX, DNP_MIN, dnpValida, formatarMm, lerMm } from '@/demo/regras';
+import { dnpValida, formatarMm, lerMm } from '@/demo/regras';
 import { espaco } from '@/demo/tema';
 
 const TEXTO_CONFIANCA = { alta: 'Confiança alta', media: 'Confiança média', baixa: 'Confiança baixa' } as const;
 const TOM_CONFIANCA = { alta: 'sucesso', media: 'primario', baixa: 'alerta' } as const;
-const mm = (d: number) => (d / 10).toFixed(1).replace('.', ',');
 
 export default function TelaMedidas() {
   const { compra, atualizarCompra } = useDemo();
@@ -40,7 +39,6 @@ export default function TelaMedidas() {
 
   const od = lerMm(dnpOD);
   const oe = lerMm(dnpOE);
-  const erroFaixa = `Entre ${mm(DNP_MIN)} e ${mm(DNP_MAX)} mm`;
   const validas = dnpValida(od) && dnpValida(oe);
 
   function salvarDigitadas() {
@@ -61,24 +59,7 @@ export default function TelaMedidas() {
   const formulario = (
     <Cartao>
       <Rotulo>Distância naso-pupilar (DNP)</Rotulo>
-      <View style={{ flexDirection: 'row', gap: espaco.md }}>
-        <Campo
-          rotulo="OD (direito) em mm"
-          value={dnpOD}
-          onChangeText={setDnpOD}
-          placeholder="31,5"
-          inputMode="decimal"
-          erro={dnpOD && !dnpValida(od) ? erroFaixa : null}
-        />
-        <Campo
-          rotulo="OE (esquerdo) em mm"
-          value={dnpOE}
-          onChangeText={setDnpOE}
-          placeholder="32,0"
-          inputMode="decimal"
-          erro={dnpOE && !dnpValida(oe) ? erroFaixa : null}
-        />
-      </View>
+      <CamposDnp od={dnpOD} oe={dnpOE} aoMudarOD={setDnpOD} aoMudarOE={setDnpOE} />
       {medidas?.origem === 'app' && (
         <Text style={base.pequeno}>
           Se você mudar os valores medidos, a ótica é avisada de que eles foram alterados.
