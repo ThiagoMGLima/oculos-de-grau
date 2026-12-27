@@ -35,12 +35,13 @@ type Acao =
   | { tipo: 'zerar' };
 
 const INICIAL: Estado = { compra: {}, pedidos: [] };
-const CHAVE = 'oculos-demo-v1';
+// v2: quem testou a v1 tinha receita e medidas guardadas, que pulavam etapas.
+const CHAVE = 'oculos-demo-v2';
 
 function redutor(estado: Estado, acao: Acao): Estado {
   switch (acao.tipo) {
     case 'iniciar':
-      // Receita e medidas ficam salvas na conta: trocar de armação não apaga.
+      // Trocar de armação no meio da compra não apaga a receita nem as medidas já informadas.
       return {
         ...estado,
         compra: {
@@ -55,7 +56,9 @@ function redutor(estado: Estado, acao: Acao): Estado {
       return { ...estado, compra: { ...estado.compra, ...acao.parcial } };
     case 'concluir':
       return {
-        compra: { receita: estado.compra.receita, medidas: estado.compra.medidas },
+        // Cada compra nova passa por todas as etapas: na demonstração, pular a
+        // receita e a medição sem avisar parecia defeito.
+        compra: {},
         pedidos: [acao.pedido, ...estado.pedidos],
       };
     case 'avancar':

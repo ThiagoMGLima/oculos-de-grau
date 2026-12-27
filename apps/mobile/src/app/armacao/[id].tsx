@@ -23,7 +23,7 @@ import { cores, espaco, raio } from '@/demo/tema';
 export default function DetalheArmacao() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const a = armacao(id);
-  const { iniciarCompra, compra } = useDemo();
+  const { iniciarCompra } = useDemo();
   const [corId, setCorId] = useState(a?.cores[0].id);
 
   if (!a) {
@@ -50,7 +50,7 @@ export default function DetalheArmacao() {
             titulo="Escolher esta armação"
             onPress={() => {
               iniciarCompra(a.id, cor.id);
-              router.push(compra.receita ? '/compra/lentes' : '/compra/receita');
+              router.push('/compra/receita');
             }}
           />
         </>

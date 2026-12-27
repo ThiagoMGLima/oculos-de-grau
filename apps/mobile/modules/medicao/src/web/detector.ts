@@ -11,10 +11,14 @@ type MediaPipeVision = typeof import('@mediapipe/tasks-vision');
  */
 const importarDoNavegador = new Function('url', 'return import(url)') as (url: string) => Promise<MediaPipeVision>;
 
+export type Conexao = { start: number; end: number };
+
 let carregando: Promise<FaceLandmarker> | null = null;
+let conexoesMalha: Conexao[] = [];
 
 async function criar(delegate: 'GPU' | 'CPU'): Promise<FaceLandmarker> {
   const { FaceLandmarker, FilesetResolver } = await importarDoNavegador(`${BASE}/vision_bundle.mjs`);
+  conexoesMalha = FaceLandmarker.FACE_LANDMARKS_TESSELATION;
   const arquivos = await FilesetResolver.forVisionTasks(`${BASE}/wasm`);
   return FaceLandmarker.createFromOptions(arquivos, {
     baseOptions: { modelAssetPath: `${BASE}/face_landmarker.task`, delegate },
@@ -32,4 +36,9 @@ export function obterDetector(): Promise<FaceLandmarker> {
     carregando = null;
   });
   return carregando;
+}
+
+/** Triângulos da malha do rosto (pares de landmarks); vazio até o detector carregar. */
+export function obterConexoesMalha(): Conexao[] {
+  return conexoesMalha;
 }

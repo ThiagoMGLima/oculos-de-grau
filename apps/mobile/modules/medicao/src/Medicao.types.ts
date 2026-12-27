@@ -11,12 +11,22 @@ export type Disponibilidade = {
 
 export type QuadroSalvo = { uri: string; largura: number; altura: number };
 
+export type EtapaAbertura = 'camera' | 'analise' | 'analise_lenta';
+
 export type MedicaoViewProps = {
   /** Liga ou desliga a câmera e a emissão de quadros. */
   ativa: boolean;
   /** Um evento por quadro analisado, com os dados brutos para o núcleo TS. */
   onQuadro: (quadro: QuadroBruto) => void;
   onErro?: (mensagem: string) => void;
+  /**
+   * Só no navegador: em que etapa a abertura está, antes do primeiro quadro.
+   * 'camera' = pedindo e abrindo a câmera; 'analise' = câmera aberta, detector ainda carregando;
+   * 'analise_lenta' = o detector está demorando (conexão lenta), mas continua carregando.
+   */
+  onEtapa?: (etapa: EtapaAbertura) => void;
+  /** Só no navegador: desenha a malha do rosto e as linhas da DNP sobre a prévia. */
+  malha?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 

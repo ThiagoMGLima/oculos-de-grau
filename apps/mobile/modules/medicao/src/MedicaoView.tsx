@@ -20,6 +20,9 @@ export default function MedicaoView({
   onQuadro,
   onErro,
   ref,
+  // Recursos só da versão web.
+  onEtapa: _onEtapa,
+  malha: _malha,
   ...props
 }: MedicaoViewProps & { ref?: React.Ref<MedicaoViewRef> }) {
   return (

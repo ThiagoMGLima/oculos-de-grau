@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,7 +13,9 @@ import {
   MedicaoView,
   PARAMETROS_PADRAO,
   PARAMETROS_WEB,
+  prepararMedicao,
   type EstadoSessao,
+  type EtapaAbertura,
   type Problema,
   type QuadroBruto,
   type ResultadoMetodo,
@@ -31,6 +33,12 @@ const MENSAGENS: Record<Problema, string> = {
   fora_do_centro: 'Centralize o rosto no oval',
 };
 
+const TEXTO_ETAPA: Record<EtapaAbertura, string> = {
+  camera: 'Abrindo a câmera…',
+  analise: 'Preparando a análise do rosto…',
+  analise_lenta: 'Conexão lenta, ainda carregando a análise…',
+};
+
 const TEXTO_CONFIANCA = { alta: 'Confiança alta', media: 'Confiança média', baixa: 'Confiança baixa' } as const;
 const TOM_CONFIANCA = { alta: 'sucesso', media: 'primario', baixa: 'alerta' } as const;
 
@@ -42,6 +50,9 @@ export default function TelaMedir() {
   const [fase, setFase] = useState<Fase>('instrucoes');
   const [estado, setEstado] = useState<EstadoSessao | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [etapa, setEtapa] = useState<EtapaAbertura>('camera');
+  // Muda a cada tentativa, para a câmera ser recriada do zero.
+  const [tentativa, setTentativa] = useState(0);
   const [resultado, setResultado] = useState<ResultadoMetodo | null>(null);
   // Valores do resultado, editáveis na própria tela de conclusão.
   const [dnpOD, setDnpOD] = useState('');
@@ -51,12 +62,17 @@ export default function TelaMedir() {
   const depurar = useLocalSearchParams<{ depurar?: string }>().depurar === '1';
   const [ultimo, setUltimo] = useState<QuadroBruto | null>(null);
 
+  // Começa a baixar a análise do rosto enquanto a pessoa lê as instruções.
+  useEffect(() => prepararMedicao(), []);
+
   const voltar = () => (router.canGoBack() ? router.back() : router.replace('/compra/medidas'));
 
   function comecar() {
     sessao.current = criarSessao(Platform.OS === 'web' ? PARAMETROS_WEB : PARAMETROS_PADRAO);
     setEstado(null);
     setErro(null);
+    setEtapa('camera');
+    setTentativa((n) => n + 1);
     setResultado(null);
     setFase('medindo');
   }
@@ -188,7 +204,7 @@ export default function TelaMedir() {
   const mensagem = erro
     ? erro
     : !estado
-      ? 'Abrindo a câmera…'
+      ? TEXTO_ETAPA[etapa]
       : problema
         ? MENSAGENS[problema]
         : estado.preparo < 1
@@ -197,7 +213,15 @@ export default function TelaMedir() {
 
   return (
     <View style={estilos.camera}>
-      <MedicaoView ativa onQuadro={aoQuadro} onErro={setErro} style={StyleSheet.absoluteFill} />
+      <MedicaoView
+        key={tentativa}
+        ativa
+        malha
+        onQuadro={aoQuadro}
+        onErro={setErro}
+        onEtapa={setEtapa}
+        style={StyleSheet.absoluteFill}
+      />
       <View pointerEvents="none" style={estilos.guia}>
         <View style={[estilos.oval, { borderColor: ok ? '#5fd39b' : 'rgba(255,255,255,0.85)' }]} />
       </View>
@@ -206,6 +230,11 @@ export default function TelaMedir() {
         <View style={[estilos.balao, ok && { backgroundColor: 'rgba(30,120,80,0.85)' }]}>
           <Text style={estilos.balaoTexto}>{mensagem}</Text>
         </View>
+        {erro && (
+          <Pressable onPress={comecar} style={estilos.tentar}>
+            <Text style={{ color: cores.primaria, fontSize: 16, fontWeight: '700' }}>Tentar de novo</Text>
+          </Pressable>
+        )}
       </View>
 
       {depurar && <Depuracao quadro={ultimo} estado={estado} />}
@@ -260,6 +289,13 @@ const estilos = StyleSheet.create({
     paddingVertical: espaco.sm + 2,
   },
   balaoTexto: { color: '#fff', fontSize: 16, fontWeight: '600', textAlign: 'center' },
+  tentar: {
+    marginTop: espaco.md,
+    backgroundColor: '#fff',
+    borderRadius: raio.pill,
+    paddingHorizontal: espaco.xl,
+    paddingVertical: espaco.sm + 2,
+  },
   base: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: espaco.xl, gap: espaco.md },
   barra: { height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.3)', overflow: 'hidden' },
   barraCheia: { height: '100%', backgroundColor: '#5fd39b', borderRadius: 4 },
