@@ -17,7 +17,7 @@ python3 docs/financeiro/modelo.py
 python3 docs/financeiro/gerar_slides.py <pasta-do-deck>
 ```
 
-`<pasta-do-deck>` é a pasta com `project/` baixada do deck "Marketplace de óculos de grau: produto e valores". O gerador reescreve 12 slides em `project/slides/`: exemplo, custos, premissas, formulas, equilibrio, cacmax, comissao, projecao, cenarios, tornado, precisao e teste. Os gráficos são SVG desenhados a partir dos números, com os rótulos em texto por cima. O gerador não mexe em `deck.json` nem em `deck.css`; as classes que ele usa (`grafico`, `rot`, `grande`, `formula`, `nota`, `legenda`) já estão no `deck.css`. Depois é só enviar os slides de volta ao deck.
+`<pasta-do-deck>` é a pasta com `project/` baixada do deck "Marketplace de óculos de grau: produto e valores". O gerador reescreve 13 slides em `project/slides/`: exemplo, custos, premissas, formulas, equilibrio, cacmax, comissao, projecao, lucro, cenarios, tornado, precisao e teste. Os gráficos são SVG desenhados a partir dos números, com os rótulos em texto por cima. O gerador não mexe em `deck.json` nem em `deck.css`; as classes que ele usa (`grafico`, `rot`, `grande`, `formula`, `nota`, `legenda`) já estão no `deck.css`. Depois é só enviar os slides de volta ao deck.
 
 Textos fixos dos slides (títulos e notas do apresentador) ficam no próprio `gerar_slides.py`. Alguns citam números, então vale reler os títulos quando os resultados mudarem muito.
 
@@ -44,6 +44,7 @@ Cada premissa em `PREMISSAS` tem (mínimo, mais provável, máximo) e vira uma d
 
 O que o modelo calcula:
 
+- quantos pedidos pagam o mês, primeiro mês com lucro e mês em que o prejuízo inicial é recuperado (36 meses);
 - simulação para comissões de 10%, 12%, 15%, 18% e 20%: chance de margem positiva, resultado mês a mês, acumulado em 24 meses e caixa para os meses no vermelho;
 - sensibilidade (tornado) no resultado do mês 24;
 - três cenários fixos: pessimista, base e otimista;

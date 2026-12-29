@@ -259,6 +259,50 @@ def grade_cac_maximo() -> dict:
         {"comissao": c, "cac_max": [cac_maximo(dict(b, ticket=t), c) for t in tickets]} for c in COMISSOES]}
 
 
+HORIZONTE_LUCRO = 36  # meses; olha além dos 24 para achar o mês em que o acumulado vira
+
+
+def meses_de_lucro(p: dict, c: float) -> tuple[int | None, int | None]:
+    """(primeiro mês com resultado positivo, mês em que o acumulado fica positivo)."""
+    acum, primeiro, recupera = 0.0, None, None
+    for t in range(1, HORIZONTE_LUCRO + 1):
+        r = resultado_mes(p, c, t)
+        acum += r
+        if r > 0 and primeiro is None:
+            primeiro = t
+        if acum > 0 and recupera is None:
+            recupera = t
+    return primeiro, recupera
+
+
+def quando_lucra(amostras: list[dict]) -> dict:
+    """Quantos pedidos pagam o mês e quando vem o lucro: tabela do cenário base e faixa simulada a 15%."""
+    b = base()
+    cf = custo_fixo(b)
+    tabela = []
+    for c in (0.12, 0.15, 0.18, 0.20):
+        m = margem(b, c)
+        primeiro, recupera = meses_de_lucro(b, c)
+        tabela.append({"comissao": c, "margem": m, "equilibrio_pedidos": cf / m if m > 0 else None,
+                       "primeiro_mes_lucro": primeiro, "acumulado_positivo": recupera})
+    nunca = HORIZONTE_LUCRO + 1
+    primeiros, recuperas = [], []
+    for p in amostras:
+        a, r = meses_de_lucro(p, COMISSAO_BASE)
+        primeiros.append(a or nunca)
+        recuperas.append(r or nunca)
+    total = len(amostras)
+    return {
+        "custo_fixo": cf,
+        "horizonte": HORIZONTE_LUCRO,
+        "tabela": tabela,
+        "primeiro_mes_lucro_15": faixa(primeiros),
+        "acumulado_positivo_15": faixa(recuperas),
+        "sem_lucro_no_horizonte_15": sum(x == nunca for x in primeiros) / total,
+        "pedidos_por_mil_de_custo_fixo": 1000 / margem(b, COMISSAO_BASE),
+    }
+
+
 def cenarios() -> list[dict]:
     b = base()
     defs = {
@@ -310,6 +354,7 @@ def main() -> None:
         "margem_erro_teste": margem_erro_teste(),
         "cenarios": cenarios(),
         "cac_maximo": grade_cac_maximo(),
+        "lucro": quando_lucra(amostras),
     }
     destino = Path(__file__).with_name("resultados.json")
     destino.write_text(json.dumps(resultados, ensure_ascii=False, indent=1, default=str))
@@ -334,6 +379,12 @@ def main() -> None:
         print(l)
     for l in resultados["cac_maximo"]["linhas"]:
         print(l["comissao"], [round(x) for x in l["cac_max"]])
+    q = resultados["lucro"]
+    for l in q["tabela"]:
+        print(f"lucro c={l['comissao']:.0%}: {l['equilibrio_pedidos']:.0f} pedidos/mês, 1º mês {l['primeiro_mes_lucro']}, acumulado positivo no mês {l['acumulado_positivo']}")
+    print("1º mês com lucro p10/50/90:", [q["primeiro_mes_lucro_15"][k] for k in ("p10", "p50", "p90")],
+          "acumulado positivo:", [q["acumulado_positivo_15"][k] for k in ("p10", "p50", "p90")],
+          f"sem lucro em {q['horizonte']} meses: {q['sem_lucro_no_horizonte_15']:.1%}")
     print(f"mercado SP: {MERCADO_SP_MES:,.0f} óculos/mês")
 
 
