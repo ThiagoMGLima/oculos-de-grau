@@ -30,6 +30,7 @@ export default function Layout() {
           <Stack.Screen name="pedidos/index" options={{ title: 'Meus pedidos' }} />
           <Stack.Screen name="pedidos/[id]" options={{ title: 'Pedido' }} />
           <Stack.Screen name="prototipo" options={{ title: 'Protótipo de medição' }} />
+          <Stack.Screen name="teste" options={{ title: 'Teste de precisão', headerShown: false }} />
         </Stack>
         <StatusBar style="dark" />
       </ProvedorDemo>

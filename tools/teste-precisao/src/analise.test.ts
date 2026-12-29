@@ -84,3 +84,46 @@ describe('analisar', () => {
     expect(analisar(registros, CRITERIO).participantes).toBe(2);
   });
 });
+
+describe('repetições, segunda leitura e navegador', () => {
+  const base = registro('P01', 'iPhone 14', [310, 320], [310, 320]);
+  const comDp = (dp: number, tentativa: number): RegistroTeste => ({
+    ...base,
+    plataforma: 'navegador',
+    tentativa,
+    resultados: { iris: { dnpOD: dp / 2, dnpOE: dp / 2, dp, confianca: 'alta' } },
+  });
+
+  it('separa o navegador do app no mesmo aparelho', () => {
+    const r = analisar([base, comDp(630, 1)], CRITERIO);
+    expect(r.grupos.map((g) => g.aparelho)).toEqual(['todos', 'iPhone 14', 'iPhone 14 · navegador']);
+  });
+
+  it('mede a variação entre repetições da mesma pessoa no mesmo aparelho', () => {
+    // DPs 62,0 / 63,0 / 64,0 → desvio-padrão 1,0 mm
+    const r = analisar([comDp(620, 1), comDp(630, 2), comDp(640, 3)], CRITERIO);
+    expect(r.grupos[0]!.repetibilidadeDp).toBeCloseTo(1);
+  });
+
+  it('sem repetições, não há repetibilidade', () => {
+    expect(analisar([base], CRITERIO).grupos[0]!.repetibilidadeDp).toBeNull();
+  });
+
+  it('usa a média das duas leituras do pupilômetro como referência', () => {
+    const r = analisar(
+      [{ ...base, referencia2: { dnpOD: 320, dnpOE: 330, dp: 650 } }],
+      CRITERIO,
+    );
+    // Referência DP = (630 + 650) / 2 = 640; app mediu 630 → −1,0 mm
+    expect(r.grupos[0]!.dp.blandAltman.vies).toBeCloseTo(-1);
+    expect(r.pupilometro).toEqual({ participantes: 1, diferencaMediaDpMm: 2 });
+  });
+
+  it('avisa quando o pupilômetro foi digitado diferente para a mesma pessoa', () => {
+    const outro = { ...base, aparelho: 'iPhone 17 Pro', referencia: { dnpOD: 311, dnpOE: 320, dp: 631 } };
+    expect(analisar([base, outro], CRITERIO).avisos).toEqual([
+      'P01: o pupilômetro foi digitado com valores diferentes em registros diferentes.',
+    ]);
+    expect(analisar([base, comDp(630, 1)], CRITERIO).avisos).toEqual([]);
+  });
+});

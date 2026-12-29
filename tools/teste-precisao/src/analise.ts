@@ -1,4 +1,4 @@
-import type { Criterio, MetodoEscala, RegistroTeste } from './registro.ts';
+import type { Criterio, Medidas, MetodoEscala, RegistroTeste } from './registro.ts';
 
 export type BlandAltman = { vies: number; desvio: number; limiteInferior: number; limiteSuperior: number };
 
@@ -12,16 +12,29 @@ export type Estatisticas = {
 
 export type Grupo = {
   metodo: MetodoEscala;
-  /** Modelo do aparelho, ou "todos". */
+  /** Modelo do aparelho (com "· navegador" quando mediu pelo navegador), ou "todos". */
   aparelho: string;
   n: number;
   dp: Estatisticas;
   /** OD e OE juntas: cada medição contribui com duas diferenças. */
   dnp: Estatisticas;
+  /**
+   * Desvio-padrão da DP entre repetições da mesma pessoa no mesmo aparelho, em mm.
+   * null quando ninguém foi medido mais de uma vez.
+   */
+  repetibilidadeDp: number | null;
   aprovado: boolean;
 };
 
-export type Analise = { participantes: number; registros: number; grupos: Grupo[] };
+export type Analise = {
+  participantes: number;
+  registros: number;
+  grupos: Grupo[];
+  /** Concordância do pupilômetro com ele mesmo, nos participantes lidos duas vezes. */
+  pupilometro: { participantes: number; diferencaMediaDpMm: number } | null;
+  /** Problemas nos dados que pedem conferência antes de confiar no relatório. */
+  avisos: string[];
+};
 
 const METODOS: MetodoEscala[] = ['iris', 'profundidade'];
 
@@ -42,6 +55,67 @@ function estatisticas(diferencas: readonly number[], toleranciaMm: number): Esta
   };
 }
 
+/** Referência em décimos de mm: média das leituras do pupilômetro. */
+export function referenciaDe(r: RegistroTeste): Medidas {
+  const b = r.referencia2;
+  if (!b) return r.referencia;
+  const a = r.referencia;
+  return { dp: (a.dp + b.dp) / 2, dnpOD: (a.dnpOD + b.dnpOD) / 2, dnpOE: (a.dnpOE + b.dnpOE) / 2 };
+}
+
+export function rotuloAparelho(r: RegistroTeste): string {
+  return r.plataforma === 'navegador' ? `${r.aparelho} · navegador` : r.aparelho;
+}
+
+/** Desvio-padrão dentro de cada pessoa+aparelho (raiz da média das variâncias), em mm. */
+function repetibilidade(registros: readonly RegistroTeste[], metodo: MetodoEscala): number | null {
+  const porPessoa = new Map<string, number[]>();
+  for (const r of registros) {
+    const chave = `${r.participante}\u0000${rotuloAparelho(r)}`;
+    porPessoa.set(chave, [...(porPessoa.get(chave) ?? []), r.resultados[metodo]!.dp / 10]);
+  }
+  const variancias = [...porPessoa.values()]
+    .filter((v) => v.length > 1)
+    .map((v) => {
+      const media = v.reduce((s, x) => s + x, 0) / v.length;
+      return v.reduce((s, x) => s + (x - media) ** 2, 0) / (v.length - 1);
+    });
+  if (variancias.length === 0) return null;
+  return Math.sqrt(variancias.reduce((s, x) => s + x, 0) / variancias.length);
+}
+
+const mesmasMedidas = (a?: Medidas, b?: Medidas) =>
+  a === b || (!!a && !!b && a.dp === b.dp && a.dnpOD === b.dnpOD && a.dnpOE === b.dnpOE);
+
+function verificar(registros: readonly RegistroTeste[]): Pick<Analise, 'pupilometro' | 'avisos'> {
+  const primeiro = new Map<string, RegistroTeste>();
+  const divergentes = new Set<string>();
+  for (const r of registros) {
+    const anterior = primeiro.get(r.participante);
+    if (!anterior) primeiro.set(r.participante, r);
+    else if (!mesmasMedidas(anterior.referencia, r.referencia) || !mesmasMedidas(anterior.referencia2, r.referencia2))
+      divergentes.add(r.participante);
+  }
+
+  const avisos = [...divergentes]
+    .sort()
+    .map((p) => `${p}: o pupilômetro foi digitado com valores diferentes em registros diferentes.`);
+
+  const duasLeituras = [...primeiro.values()].filter((r) => r.referencia2);
+  const pupilometro =
+    duasLeituras.length === 0
+      ? null
+      : {
+          participantes: duasLeituras.length,
+          diferencaMediaDpMm:
+            duasLeituras.reduce((s, r) => s + Math.abs(r.referencia2!.dp - r.referencia.dp), 0) /
+            duasLeituras.length /
+            10,
+        };
+
+  return { pupilometro, avisos };
+}
+
 export function analisar(registros: readonly RegistroTeste[], criterio: Criterio): Analise {
   const grupos: Grupo[] = [];
 
@@ -49,19 +123,17 @@ export function analisar(registros: readonly RegistroTeste[], criterio: Criterio
     const comMetodo = registros.filter((r) => r.resultados[metodo]);
     if (comMetodo.length === 0) continue;
 
-    const aparelhos = [...new Set(comMetodo.map((r) => r.aparelho))].sort((a, b) =>
-      a.localeCompare(b, 'pt-BR'),
-    );
+    const aparelhos = [...new Set(comMetodo.map(rotuloAparelho))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
     const recortes: [string, RegistroTeste[]][] = [
       ['todos', comMetodo],
-      ...aparelhos.map((a): [string, RegistroTeste[]] => [a, comMetodo.filter((r) => r.aparelho === a)]),
+      ...aparelhos.map((a): [string, RegistroTeste[]] => [a, comMetodo.filter((r) => rotuloAparelho(r) === a)]),
     ];
 
     for (const [aparelho, doGrupo] of recortes) {
-      const difDp = doGrupo.map((r) => (r.resultados[metodo]!.dp - r.referencia.dp) / 10);
+      const difDp = doGrupo.map((r) => (r.resultados[metodo]!.dp - referenciaDe(r).dp) / 10);
       const difDnp = doGrupo.flatMap((r) => [
-        (r.resultados[metodo]!.dnpOD - r.referencia.dnpOD) / 10,
-        (r.resultados[metodo]!.dnpOE - r.referencia.dnpOE) / 10,
+        (r.resultados[metodo]!.dnpOD - referenciaDe(r).dnpOD) / 10,
+        (r.resultados[metodo]!.dnpOE - referenciaDe(r).dnpOE) / 10,
       ]);
       const dp = estatisticas(difDp, criterio.dp.toleranciaMm);
       const dnp = estatisticas(difDnp, criterio.dnp.toleranciaMm);
@@ -71,6 +143,7 @@ export function analisar(registros: readonly RegistroTeste[], criterio: Criterio
         n: doGrupo.length,
         dp,
         dnp,
+        repetibilidadeDp: repetibilidade(doGrupo, metodo),
         aprovado:
           dp.percentualDentro >= criterio.dp.percentualMinimo &&
           dnp.percentualDentro >= criterio.dnp.percentualMinimo &&
@@ -83,5 +156,6 @@ export function analisar(registros: readonly RegistroTeste[], criterio: Criterio
     participantes: new Set(registros.map((r) => r.participante)).size,
     registros: registros.length,
     grupos,
+    ...verificar(registros),
   };
 }

@@ -95,6 +95,8 @@ Método de escala: ARKit (profundidade) nos iPhones com Face ID e MediaPipe nos 
 - Pelo menos 30 pessoas, variando idade, formato de rosto e tom de pele.
 - Referência: pupilômetro da ótica ou medida do cliente do projeto.
 - Pelo menos 2 iPhones por pessoa, com os dois métodos de escala em cada (os iPhones com Face ID também rodam a escala pela íris, que é a dos iPhones sem Face ID). Se possível, incluir um iPhone SE.
+- 3 medições por pessoa em cada aparelho (repetibilidade) e, se possível, 2 leituras do pupilômetro (a referência é a média). Os valores medidos não aparecem para quem conduz o teste.
+- Antes do teste oficial, um piloto com 8–10 pessoas pelo navegador (`/teste` na versão web, só escala pela íris) para ensaiar o procedimento. O piloto não aprova nem reprova.
 - Métricas: erro médio absoluto, % dentro de ±1 mm na DP e ±0,5 mm por DNP, gráfico de Bland-Altman; resultados por método e por aparelho.
 - Critério de aprovação definido pelo cliente do projeto **antes** do teste.
 - Fotos guardadas só durante o teste, com consentimento.
