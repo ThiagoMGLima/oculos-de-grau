@@ -5,9 +5,9 @@ Uso:
     python3 docs/financeiro/gerar_slides.py <pasta-do-deck>
 
 <pasta-do-deck> é a pasta que contém project/ com os arquivos do deck (Slides).
-O script reescreve 12 slides em project/slides/: exemplo, custos, premissas,
-formulas, equilibrio, cacmax, comissao, projecao, cenarios, tornado, precisao e
-teste. Não mexe em project/deck.json nem em project/deck.css: as classes que os
+O script reescreve 13 slides em project/slides/: exemplo, custos, premissas,
+formulas, equilibrio, cacmax, comissao, projecao, lucro, cenarios, tornado,
+precisao e teste. Não mexe em project/deck.json nem em project/deck.css: as classes que os
 slides usam (grafico, rot, grande, formula, nota, legenda) já estão no deck.css.
 """
 import json
@@ -597,7 +597,63 @@ def slide_teste():
     escrever("teste", secao("teste", corpo, notas))
 
 
+# ---------------------------------------------------------------- quando começa o lucro
+def slide_lucro():
+    q = R["lucro"]
+    a, r = q["primeiro_mes_lucro_15"], q["acumulado_positivo_15"]
+    base15 = next(l for l in q["tabela"] if abs(l["comissao"] - 0.15) < 1e-9)
+    W, H = 1664, 240
+    xl, xr = 470, 1500  # meses 1 a 24
+    y_lin = [56, 150]
+
+    def X(t):
+        return xl + (min(t, 24) - 1) / 23 * (xr - xl)
+
+    svg, labs = [], []
+    for t in (1, 6, 12, 18, 24):
+        svg.append(f'<line x1="{X(t):.0f}" y1="20" x2="{X(t):.0f}" y2="196" stroke="{BORDA}" stroke-width="1"/>')
+        labs.append(lab(X(t), 226, f"mês {t}", 24, "c", w=110))
+    linhas = [("Primeiro mês com lucro", a), ("Prejuízo inicial recuperado", r)]
+    for (nome, f), y in zip(linhas, y_lin):
+        x0, x1, xm = X(f["p10"]), X(f["p90"]), X(f["p50"])
+        svg.append(f'<rect x="{x0:.0f}" y="{y - 18}" width="{x1 - x0:.0f}" height="36" rx="18" fill="#9fc4bc"/>')
+        svg.append(f'<circle cx="{xm:.0f}" cy="{y}" r="16" fill="{ESCURO}" stroke="#f6f5f2" stroke-width="3"/>')
+        labs.append(f'<p class="rot" style="left:0;top:{y - 16}px;width:440px;color:{TEXTO};font-weight:600">{nome}</p>')
+        labs.append(lab(x0 - 14, y, f"mês {num(f['p10'])}", 24, "r", w=110))
+        labs.append(lab(x1 + 14, y, f"mês {num(f['p90'])}", 24, "l", w=110))
+        labs.append(lab(xm, y - 40, f"mês {num(f['p50'])}", 26, "c", TEXTO, 700, w=120))
+    graf = grafico(W, H, "".join(svg), labs,
+                   f"Com 15% de comissão, o primeiro mês com lucro fica entre o mês {num(a['p10'])} e o {num(a['p90'])}, mediana mês {num(a['p50'])}; "
+                   f"o prejuízo inicial é recuperado entre o mês {num(r['p10'])} e o {num(r['p90'])}, mediana mês {num(r['p50'])}.")
+    tr = []
+    for l in q["tabela"]:
+        st = ' style="background:#e7efec"' if abs(l["comissao"] - 0.15) < 1e-9 else ""
+        tr.append(f'<tr{st}><td>{pct(l["comissao"])}</td><td style="text-align:right">{num(l["equilibrio_pedidos"])}</td>'
+                  f'<td style="text-align:right">mês {l["primeiro_mes_lucro"]}</td><td style="text-align:right">mês {l["acumulado_positivo"]}</td></tr>')
+    corpo = topo("Quando começa o lucro · comissão de 15%",
+                 f"{num(base15['equilibrio_pedidos'])} pedidos pagam o mês e o lucro vem no mês {base15['primeiro_mes_lucro']}")
+    corpo += "\n" + graf
+    corpo += (
+        '\n<div style="display:flex;gap:64px;align-items:flex-start">\n'
+        '<table class="tabela entra d1" style="width:1100px;font-size:26px">\n'
+        '<tr><th style="width:19%">Comissão</th><th style="text-align:right">Pedidos por mês para empatar</th>'
+        '<th style="text-align:right">1º mês com lucro</th><th style="text-align:right">Prejuízo recuperado</th></tr>\n'
+        + "".join(tr) + "\n</table>\n"
+        '<div class="entra d2" style="flex:1;display:flex;flex-direction:column;gap:16px">\n'
+        '<p class="nota">Barra: 80% dos cenários (P10 a P90). Ponto: mediana. Tabela: cenário base.</p>\n'
+        f'<p class="nota">Antes de salários e da construção do app: cada R$ 1.000 de salário por mês pede +{num(q["pedidos_por_mil_de_custo_fixo"])} pedidos.</p>\n'
+        "</div>\n</div>"
+    )
+    notas = (f"O produto custa cerca de {brl(q['custo_fixo'])} por mês para ficar no ar. Com 15% de comissão, cada pedido deixa {brl(base15['margem'], 2)}, "
+             f"então {num(base15['equilibrio_pedidos'])} pedidos por mês pagam o mês. No ritmo base de crescimento, isso acontece no mês {base15['primeiro_mes_lucro']} do piloto, "
+             f"e no mês {base15['acumulado_positivo']} o lucro já cobriu o prejuízo dos primeiros meses. "
+             f"Na simulação, o primeiro mês com lucro fica entre o mês {num(a['p10'])} e o {num(a['p90'])} em 80% dos casos; "
+             f"em {pct(q['sem_lucro_no_horizonte_15'])} dos cenários não há lucro em {q['horizonte']} meses, quase sempre por marketing caro demais. "
+             "Isso é antes de salários e do investimento de construção: um salário de R$ 5.000 por mês, por exemplo, leva o equilíbrio para cerca de 275 pedidos por mês.")
+    escrever("lucro", secao("lucro", corpo, notas))
+
+
 for f in (slide_exemplo, slide_custos, slide_premissas, slide_formulas, slide_equilibrio, slide_cacmax,
-          slide_comissao, slide_projecao, slide_cenarios, slide_tornado, slide_precisao, slide_teste):
+          slide_comissao, slide_projecao, slide_lucro, slide_cenarios, slide_tornado, slide_precisao, slide_teste):
     f()
-print(f"12 slides gravados em {SL}")
+print(f"13 slides gravados em {SL}")
