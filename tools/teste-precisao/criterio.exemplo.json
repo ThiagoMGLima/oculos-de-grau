@@ -1,0 +1,6 @@
+{
+  "_comentario": "Critério de aprovação: definido pelo cliente do projeto ANTES do teste. Copie para dados/criterio.json e preencha.",
+  "dp": { "toleranciaMm": 1, "percentualMinimo": 90 },
+  "dnp": { "toleranciaMm": 0.5, "percentualMinimo": 80 },
+  "erroMedioMaximoDpMm": 0.7
+}

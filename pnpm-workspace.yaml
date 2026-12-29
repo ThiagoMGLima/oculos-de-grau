@@ -1,0 +1,7 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+  - "tools/*"
+
+# React Native e Expo resolvem módulos nativos melhor com node_modules achatado
+nodeLinker: hoisted
