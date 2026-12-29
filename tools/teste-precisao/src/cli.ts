@@ -7,7 +7,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { analisar, type Analise } from './analise.ts';
+import { analisar, referenciaDe, rotuloAparelho, type Analise } from './analise.ts';
 import type { Criterio, RegistroTeste } from './registro.ts';
 
 const pasta = process.argv[2] ?? 'dados';
@@ -44,6 +44,7 @@ function formatar(a: Analise, c: Criterio): string {
       `${mm(g.dp.blandAltman.vies)} [${mm(g.dp.blandAltman.limiteInferior)}; ${mm(g.dp.blandAltman.limiteSuperior)}]`,
       mm(g.dnp.erroMedioAbsoluto),
       pct(g.dnp.percentualDentro),
+      g.repetibilidadeDp === null ? '–' : mm(g.repetibilidadeDp),
       g.aprovado ? 'sim' : 'não',
     ].join(' | '),
   );
@@ -54,10 +55,19 @@ function formatar(a: Analise, c: Criterio): string {
     '',
     `Critério: DP ±${c.dp.toleranciaMm} mm em ≥${c.dp.percentualMinimo}%, DNP ±${c.dnp.toleranciaMm} mm em ≥${c.dnp.percentualMinimo}%, erro médio da DP ≤${c.erroMedioMaximoDpMm} mm.`,
     '',
-    '| Método | Aparelho | n | Erro médio DP (mm) | DP dentro | Bland-Altman DP: viés [limites] (mm) | Erro médio DNP (mm) | DNP dentro | Aprovado |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    '| Método | Aparelho | n | Erro médio DP (mm) | DP dentro | Bland-Altman DP: viés [limites] (mm) | Erro médio DNP (mm) | DNP dentro | Repetibilidade DP (mm) | Aprovado |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
     ...linhas.map((l) => `| ${l} |`),
     '',
+    'Repetibilidade: desvio-padrão da DP entre as repetições da mesma pessoa no mesmo aparelho.',
+    '',
+    ...(a.pupilometro
+      ? [
+          `Pupilômetro lido duas vezes em ${a.pupilometro.participantes} participante(s): diferença média de ${mm(a.pupilometro.diferencaMediaDpMm)} mm na DP entre as leituras (a referência usada é a média das duas).`,
+          '',
+        ]
+      : []),
+    ...(a.avisos.length ? ['## Conferir antes de usar', '', ...a.avisos.map((t) => `- ${t}`), ''] : []),
   ].join('\n');
 }
 
@@ -65,8 +75,8 @@ function csvBlandAltman(rs: readonly RegistroTeste[]): string {
   const linhas = rs.flatMap((r) =>
     Object.entries(r.resultados).map(([metodo, m]) => {
       const app = m!.dp / 10;
-      const ref = r.referencia.dp / 10;
-      return [metodo, r.aparelho, r.participante, ((app + ref) / 2).toFixed(2), (app - ref).toFixed(2)].join(',');
+      const ref = referenciaDe(r).dp / 10;
+      return [metodo, rotuloAparelho(r), r.participante, ((app + ref) / 2).toFixed(2), (app - ref).toFixed(2)].join(',');
     }),
   );
   return ['metodo,aparelho,participante,media_mm,diferenca_mm', ...linhas].join('\n') + '\n';
