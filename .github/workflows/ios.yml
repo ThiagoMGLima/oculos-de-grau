@@ -24,8 +24,9 @@ concurrency:
 jobs:
   compilar:
     name: Compilar para iPhone
-    # Mesmo Xcode que o EAS Build usa para o SDK 58 do Expo (27.1).
-    runs-on: xcode-27
+    # Xcode 26.6; o SDK 58 do Expo pede 26.4 ou mais novo. O EAS Build usa o 27.1,
+    # mas a imagem `xcode-27` ficou 2 h na fila sem receber máquina (30/12/2026).
+    runs-on: macos-26
     timeout-minutes: 45
     defaults:
       run:
