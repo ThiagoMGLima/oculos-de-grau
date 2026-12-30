@@ -63,6 +63,16 @@ export type Parametros = {
   dispersaoAltaMm: number;
   dispersaoMediaMm: number;
   fracaoDescarteMaxima: number;
+
+  // Sensor de profundidade
+  /**
+   * A escala deste modelo de aparelho já foi conferida com gabarito (ver
+   * aparelhos-conferidos.ts). Sem isso, a confiança não passa de média: um erro
+   * de escala se repete igual em todos os quadros e não aparece na dispersão.
+   */
+  escalaConferida: boolean;
+  /** Diferença máxima entre as distâncias focais do mapa e da imagem, em fração. */
+  diferencaFocalMaxima: number;
 };
 
 export const PARAMETROS_PADRAO: Parametros = {
@@ -91,4 +101,7 @@ export const PARAMETROS_PADRAO: Parametros = {
   dispersaoAltaMm: 0.5,
   dispersaoMediaMm: 1,
   fracaoDescarteMaxima: 0.3,
+
+  escalaConferida: false,
+  diferencaFocalMaxima: 0.01,
 };

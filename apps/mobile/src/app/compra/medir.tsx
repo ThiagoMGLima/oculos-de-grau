@@ -77,7 +77,7 @@ export default function TelaMedir() {
           ['👓', 'Tire os óculos', 'A armação atrapalha a câmera de ver as pupilas.'],
           ['💡', 'Fique num lugar iluminado', 'De frente para a luz, sem sombra no rosto.'],
           ['📱', 'Celular na altura dos olhos', 'Com o braço meio dobrado, a uns 40 cm do rosto.'],
-          ['👀', 'Olhe para a câmera', 'Fique parado por alguns segundos até completar.'],
+          ['👀', 'Olhe para a lente da câmera', 'Para a lente, não para a sua imagem na tela. Fique parado até completar.'],
         ].map(([icone, titulo, texto]) => (
           <Cartao key={titulo} style={{ flexDirection: 'row', alignItems: 'center', gap: espaco.lg }}>
             <Text style={{ fontSize: 30 }}>{icone}</Text>
@@ -132,7 +132,11 @@ export default function TelaMedir() {
           </Cartao>
         )}
         {resultado?.confianca === 'baixa' && (
-          <Aviso>A medição oscilou bastante. Tente de novo, parado e num lugar bem iluminado.</Aviso>
+          <Aviso>
+            {resultado.metodo === 'iris'
+              ? 'Sem o sensor de profundidade do Face ID, a medição pode errar alguns milímetros. Confirme as medidas numa ótica antes de encomendar as lentes.'
+              : 'Esta medição não é confiável o bastante para fazer as lentes. Meça de novo, parado e num lugar bem iluminado, ou confirme as medidas numa ótica.'}
+          </Aviso>
         )}
         <Paragrafo suave>
           DNP é a distância do centro do nariz até cada pupila; DP é a soma das duas.

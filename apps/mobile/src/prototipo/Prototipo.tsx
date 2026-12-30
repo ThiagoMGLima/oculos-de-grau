@@ -16,14 +16,21 @@ import {
 } from 'react-native';
 
 import {
+  alinhamentoDoMapa,
+  amostrarAlinhamento,
+  aparelhoConferido,
   criarSessao,
+  distanciaNoMapa,
   Medicao,
   MedicaoView,
+  PARAMETROS_PADRAO,
+  type AmostraAlinhamento,
   type Disponibilidade,
   type EstadoSessao,
   type MedicaoViewRef,
   type Problema,
   type MetodoEscala,
+  type Ponto2D,
   type QuadroBruto,
   type QuadroSalvo,
   type ResultadoSessao,
@@ -49,7 +56,7 @@ const NOME_METODO: Record<MetodoEscala, string> = {
   mapa: 'Escala pelo mapa de profundidade',
 };
 
-type Tela = 'inicio' | 'medindo' | 'resultado';
+type Tela = 'inicio' | 'medindo' | 'resultado' | 'aparelho';
 
 export default function Prototipo() {
   const [tela, setTela] = useState<Tela>('inicio');
@@ -72,6 +79,8 @@ export default function Prototipo() {
     );
   }
 
+  if (tela === 'aparelho') return <TelaAparelho aoFechar={() => setTela('inicio')} />;
+
   if (tela === 'resultado') {
     return <TelaResultado resultado={resultado} aoMedirDeNovo={() => setTela('medindo')} />;
   }
@@ -81,7 +90,7 @@ export default function Prototipo() {
       <Text style={estilos.titulo}>Medição (protótipo)</Text>
       <Text style={estilos.texto}>
         Tire os óculos, fique num lugar bem iluminado, segure o celular na altura dos olhos, a uns 40 cm, e olhe
-        para a câmera.
+        para a lente da câmera, não para a sua imagem.
       </Text>
       {disponibilidade && !disponibilidade.profundidade && (
         <Text style={estilos.alerta}>Este aparelho não tem Face ID: a medição sem profundidade ainda não existe.</Text>
@@ -95,7 +104,15 @@ export default function Prototipo() {
           }}
         />
       ) : (
-        <Botao titulo="Começar" desativado={!disponibilidade?.profundidade} aoTocar={() => setTela('medindo')} />
+        <>
+          <Botao titulo="Começar" desativado={!disponibilidade?.profundidade} aoTocar={() => setTela('medindo')} />
+          <Botao
+            titulo="Conferir aparelho"
+            desativado={!disponibilidade?.profundidade}
+            aoTocar={() => setTela('aparelho')}
+            secundario
+          />
+        </>
       )}
     </View>
   );
@@ -108,7 +125,9 @@ function TelaMedicao({
   aoConcluir: (r: ResultadoSessao) => void;
   aoCancelar: () => void;
 }) {
-  const sessao = useRef<Sessao>(criarSessao());
+  const sessao = useRef<Sessao>(
+    criarSessao({ ...PARAMETROS_PADRAO, escalaConferida: aparelhoConferido(Device.modelName) }),
+  );
   const camera = useRef<MedicaoViewRef>(null);
   const ultimoQuadro = useRef<QuadroBruto | null>(null);
   const concluiu = useRef(false);
@@ -155,12 +174,69 @@ function TelaMedicao({
   );
 }
 
-/** As duas distâncias focais, na mesma escala, devem bater: diferença de 1% vira ~0,6 mm na DP. */
-function descreverMapa({ mapa }: QuadroBruto): string {
+/**
+ * Confere, uma vez por modelo, se o mapa e a imagem estão alinhados: a pessoa olha
+ * para a lente e leva o celular de um lado ao outro (ver `alinhamentoDoMapa`).
+ * Daqui também sai a foto do gabarito: esta tela não fecha sozinha, como a da medição.
+ */
+function TelaAparelho({ aoFechar }: { aoFechar: () => void }) {
+  const amostras = useRef<AmostraAlinhamento[]>([]);
+  const camera = useRef<MedicaoViewRef>(null);
+  const ultimoQuadro = useRef<QuadroBruto | null>(null);
+  const [gabarito, setGabarito] = useState<{ foto: QuadroSalvo; quadro: QuadroBruto } | null>(null);
+  const [quadro, setQuadro] = useState<QuadroBruto | null>(null);
+  const [conferencia, setConferencia] = useState<ReturnType<typeof alinhamentoDoMapa> | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+
+  const aoQuadro = (q: QuadroBruto) => {
+    ultimoQuadro.current = q;
+    const amostra = amostrarAlinhamento(q, PARAMETROS_PADRAO);
+    if (!amostra) return;
+    amostras.current.push(amostra);
+    setQuadro(q);
+    setConferencia(alinhamentoDoMapa(amostras.current));
+  };
+
+  const fotografar = async () => {
+    const foto = await camera.current?.salvarQuadro();
+    if (foto && ultimoQuadro.current) setGabarito({ foto, quadro: ultimoQuadro.current });
+  };
+
+  const recomecar = () => {
+    amostras.current = [];
+    setConferencia(null);
+  };
+
+  if (gabarito) return <TelaConferencia {...gabarito} aoFechar={() => setGabarito(null)} />;
+
+  return (
+    <View style={estilos.tela}>
+      <MedicaoView ref={camera} ativa style={StyleSheet.absoluteFill} onQuadro={aoQuadro} onErro={setErro} />
+      <View style={estilos.painel}>
+        <Text style={estilos.instrucao}>
+          {erro ??
+            (!conferencia?.pronto
+              ? `Olhe para a lente e leve o celular devagar de um lado ao outro. Andou ${(conferencia?.amplitude ?? 0).toFixed(0)} de 60 mm.`
+              : `${conferencia.alinhado ? 'Mapa alinhado' : 'MAPA DESALINHADO'}: ${(100 * conferencia.desvio).toFixed(1).replace('.', ',')}%`)}
+        </Text>
+        {quadro && <Text style={estilos.detalheClaro}>{descreverMapa(quadro)}</Text>}
+        <Botao titulo="Foto do gabarito" aoTocar={fotografar} />
+        <View style={estilos.linha}>
+          <Botao titulo="Voltar" aoTocar={aoFechar} secundario />
+          <Botao titulo="Recomeçar" aoTocar={recomecar} secundario />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/** Diferença de 1% entre as distâncias focais vira ~0,6 mm na DP. */
+function descreverMapa({ mapa, intrinsecos }: QuadroBruto): string {
   if (!mapa) return 'Sem mapa de profundidade neste quadro.';
   const leituras = Array.from(mapa.mm).filter((z) => z > 0).length / mapa.mm.length;
   return (
-    `Mapa: fx ${mapa.fxNaImagem?.toFixed(0) ?? '—'} na escala da imagem, ` +
+    `Mapa: fx ${mapa.fxNaImagem?.toFixed(0) ?? 'não informado'} (imagem ${intrinsecos.fx.toFixed(0)}), ` +
+    `referência ${mapa.larguraReferencia ?? '—'} px, ` +
     `${Math.round(leituras * 100)}% com leitura, distância ${mapa.absoluta ? 'absoluta' : 'RELATIVA'}.`
   );
 }
@@ -176,8 +252,11 @@ function TelaConferencia({
   aoFechar: () => void;
 }) {
   const [largura, setLargura] = useState(0);
+  /** Os dois últimos toques na foto, em pixels da imagem: a régua do gabarito. */
+  const [toques, setToques] = useState<Ponto2D[]>([]);
   const escala = largura / foto.largura;
   const r = quadro.rosto;
+  const distancia = toques.length === 2 ? distanciaNoMapa(quadro, toques[0], toques[1]) : null;
   const marcas = r
     ? [
         { rotulo: 'OD', p: r.pupilaOD, cor: '#e53935' },
@@ -193,17 +272,38 @@ function TelaConferencia({
         A imagem deve estar em pé e sem espelho, como uma foto tirada por outra pessoa: o seu olho direito aparece à
         esquerda, marcado OD.
       </Text>
-      <View onLayout={(e) => setLargura(e.nativeEvent.layout.width)}>
-        <Image
-          source={{ uri: foto.uri }}
-          style={{ width: '100%', aspectRatio: foto.largura / foto.altura }}
-        />
-        {marcas.map(({ rotulo, p, cor }) => (
-          <View key={rotulo} style={[estilos.marca, { left: p.x * escala - 4, top: p.y * escala - 4, backgroundColor: cor }]}>
-            <Text style={[estilos.rotuloMarca, { color: cor }]}>{rotulo}</Text>
+      <ScrollView
+        maximumZoomScale={12}
+        onLayout={(e) => setLargura(e.nativeEvent.layout.width)}
+        style={{ aspectRatio: foto.largura / foto.altura }}
+      >
+        <Pressable
+          style={{ width: largura, aspectRatio: foto.largura / foto.altura }}
+          onPress={({ nativeEvent: { locationX, locationY } }) =>
+            setToques((antes) => [...antes.slice(-1), { x: locationX / escala, y: locationY / escala }])
+          }
+        >
+          {/* Sem receber toques, para a posição vir sempre em relação à foto inteira. */}
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <Image source={{ uri: foto.uri }} style={StyleSheet.absoluteFill} />
+            {marcas.map(({ rotulo, p, cor }) => (
+              <View key={rotulo} style={[estilos.marca, { left: p.x * escala - 4, top: p.y * escala - 4, backgroundColor: cor }]}>
+                <Text style={[estilos.rotuloMarca, { color: cor }]}>{rotulo}</Text>
+              </View>
+            ))}
+            {toques.map((p, i) => (
+              <View key={i} style={[estilos.toque, { left: p.x * escala - 1, top: p.y * escala - 1 }]} />
+            ))}
           </View>
-        ))}
-      </View>
+        </Pressable>
+      </ScrollView>
+      <Text style={estilos.texto}>
+        {toques.length < 2
+          ? 'Régua: amplie a foto e toque em duas marcas do gabarito.'
+          : distancia === null
+            ? 'O sensor não leu um dos pontos: use marcas finas, perto dos olhos.'
+            : `Distância entre os toques: ${distancia.toFixed(1).replace('.', ',')} mm.`}
+      </Text>
       <Text style={estilos.texto}>
         {r
           ? `Pose: guinada ${r.pose.guinada.toFixed(1)}°, arfagem ${r.pose.arfagem.toFixed(1)}°, rolagem ${r.pose.rolagem.toFixed(1)}°. ` +
@@ -223,6 +323,7 @@ function TelaResultado({ resultado, aoMedirDeNovo }: { resultado: ResultadoSessa
   const registro = montarRegistro({
     participante,
     aparelho,
+    versaoSistema: Device.osVersion,
     referencia: { dnpOD, dnpOE },
     resultado,
     data: new Date(),
@@ -295,6 +396,7 @@ const estilos = StyleSheet.create({
   subtitulo: { fontSize: 18, fontWeight: '600', marginTop: 8 },
   texto: { fontSize: 16, lineHeight: 22 },
   detalhe: { fontSize: 14, color: '#555' },
+  detalheClaro: { fontSize: 13, color: '#ddd', textAlign: 'center' },
   alerta: { fontSize: 15, color: '#b71c1c' },
   painel: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: 24, paddingBottom: 40, gap: 12, backgroundColor: 'rgba(0,0,0,0.6)' },
   instrucao: { color: '#fff', fontSize: 20, fontWeight: '600', textAlign: 'center' },
@@ -307,6 +409,7 @@ const estilos = StyleSheet.create({
   cartao: { padding: 16, borderRadius: 10, backgroundColor: '#f2f4f7', gap: 4 },
   campo: { borderWidth: 1, borderColor: '#ccc', borderRadius: 8, padding: 12, fontSize: 16 },
   metade: { flex: 1 },
+  toque: { position: 'absolute', width: 2, height: 2, borderRadius: 1, backgroundColor: '#ffeb3b' },
   marca: { position: 'absolute', width: 8, height: 8, borderRadius: 4 },
   rotuloMarca: { position: 'absolute', top: 10, left: -6, fontSize: 12, fontWeight: '700' },
 });

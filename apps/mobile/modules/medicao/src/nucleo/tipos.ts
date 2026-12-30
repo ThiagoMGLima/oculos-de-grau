@@ -72,8 +72,22 @@ export type MapaProfundidade = {
   mm: ArrayLike<number>;
   /** O sensor garante a distância em valor absoluto, e não só relativa (AVDepthData.Accuracy). */
   absoluta?: boolean;
-  /** Distância focal do mapa convertida para a resolução da imagem; deve bater com a da imagem. */
+  /**
+   * Distância focal do mapa convertida para a resolução da imagem; deve bater com
+   * a da imagem. Ausente quando o mapa vem sem calibração própria.
+   */
   fxNaImagem?: number;
+  /** Largura da imagem a que a calibração do mapa se refere, em pixels (AVCameraCalibrationData). */
+  larguraReferencia?: number;
+};
+
+/** O que o aparelho informou sobre o sensor de profundidade. Vai para o registro do teste de precisão. */
+export type Sensor = {
+  /** Distâncias focais da imagem e do mapa, as duas na resolução da imagem. */
+  fxImagem: number;
+  fxMapa?: number;
+  larguraReferencia?: number;
+  absoluta?: boolean;
 };
 
 /** Centros dos globos oculares em mm, no sistema da câmera (ARKit). */
@@ -114,6 +128,12 @@ export type MedidaQuadro = {
   diametroIris?: number;
 };
 
+/**
+ * Quanto dá para confiar na medida, e não só o quanto ela se repete:
+ * - alta: mapa de profundidade, num modelo de aparelho já conferido com gabarito;
+ * - media: há medida do sensor, mas a escala deste modelo ainda não foi conferida;
+ * - baixa: não serve para fazer lentes (só a íris, medida instável ou sensor duvidoso).
+ */
 export type Confianca = 'alta' | 'media' | 'baixa';
 
 /**
@@ -133,6 +153,8 @@ export type ResultadoMetodo = {
    * conferir a escala sem depender de outra referência.
    */
   diametroIrisMm?: number;
+  /** Só no método do mapa. */
+  sensor?: Sensor;
   quadrosUsados: number;
   quadrosDescartados: number;
 };

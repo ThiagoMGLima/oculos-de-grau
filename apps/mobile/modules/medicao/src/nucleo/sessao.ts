@@ -1,9 +1,10 @@
 import { agregar, irisPlausivel } from './agregacao';
 import { checarQuadro, type Problema } from './checagens';
+import { lerSensor, sensorDuvidoso } from './conferencia';
 import { medirQuadro } from './geometria';
 import { refinarPupilas } from './limbo';
 import { PARAMETROS_PADRAO, type Parametros } from './parametros';
-import type { MedidaQuadro, MetodoEscala, QuadroBruto, ResultadoMetodo } from './tipos';
+import type { MedidaQuadro, MetodoEscala, QuadroBruto, ResultadoMetodo, Sensor } from './tipos';
 
 export type EstadoSessao = {
   problemas: Problema[];
@@ -40,6 +41,9 @@ export function criarSessao(parametros: Parametros = PARAMETROS_PADRAO) {
   const semBorda = nenhuma();
   let quadrosValidos = 0;
   let quadrosSemBorda = 0;
+  /** O que o aparelho informou no último quadro medido com mapa, e se em algum deles os dados não bateram. */
+  let sensor: Sensor | undefined;
+  let sensorRuim = false;
   /** Tempo observado na sequência atual de quadros sem problemas, e o instante do último deles. */
   let estavelMs = 0;
   let ultimoEstavel: number | null = null;
@@ -94,6 +98,12 @@ export function criarSessao(parametros: Parametros = PARAMETROS_PADRAO) {
       preparo = parametros.preparoMs > 0 ? Math.min(1, estavelMs / parametros.preparoMs) : 1;
       if (estavelMs < parametros.preparoMs) return estado([]);
 
+      const doMapa = lerSensor(quadro);
+      if (doMapa) {
+        sensor = doMapa;
+        sensorRuim ||= sensorDuvidoso(doMapa, parametros);
+      }
+
       const refinado = refinarPupilas(quadro);
       const doQuadro = medir(refinado?.quadro ?? quadro, refinado?.diametroPx);
       const diametro = (doQuadro.mapa ?? doQuadro.profundidade)?.diametroIris;
@@ -115,11 +125,12 @@ export function criarSessao(parametros: Parametros = PARAMETROS_PADRAO) {
       const bordaRara = quadrosSemBorda > quadrosValidos;
       for (const metodo of METODOS) {
         const boas = medidas[metodo];
+        const duvidosa = bordaRara || (metodo === 'mapa' && sensorRuim);
         const r =
           boas.length >= parametros.quadrosMinimos || semBorda[metodo].length === 0
-            ? agregar(boas, metodo, parametros, bordaRara)
+            ? agregar(boas, metodo, parametros, duvidosa)
             : agregar([...boas, ...semBorda[metodo]], metodo, parametros, true);
-        if (r) resultado[metodo] = r;
+        if (r) resultado[metodo] = metodo === 'mapa' && sensor ? { ...r, sensor } : r;
       }
       return resultado;
     },

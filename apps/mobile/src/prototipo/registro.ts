@@ -16,6 +16,7 @@ export function formatarMm(decimos: number): string {
 export function montarRegistro(dados: {
   participante: string;
   aparelho: string;
+  versaoSistema?: string | null;
   referencia: { dnpOD: string; dnpOE: string };
   resultado: ResultadoSessao;
   data: Date;
@@ -34,6 +35,7 @@ export function montarRegistro(dados: {
         confianca: r.confianca,
         dispersaoDp: r.dispersaoDp,
         ...(r.diametroIrisMm !== undefined && { diametroIrisMm: r.diametroIrisMm }),
+        ...(r.sensor && { sensor: r.sensor }),
       };
   }
 
@@ -41,6 +43,7 @@ export function montarRegistro(dados: {
     participante: dados.participante.trim(),
     aparelho: dados.aparelho,
     sistema: 'ios',
+    ...(dados.versaoSistema && { versaoSistema: dados.versaoSistema }),
     data: dados.data.toISOString(),
     referencia: { dnpOD, dnpOE, dp: dnpOD + dnpOE },
     resultados,

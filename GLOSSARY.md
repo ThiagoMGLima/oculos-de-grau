@@ -84,7 +84,11 @@ _Evitar_: imagem de profundidade, nuvem de pontos
 A borda entre a íris e a parte branca do olho. O centro dela é usado como posição da pupila.
 
 **Confiança da medição**:
-Indicação de quão confiável é uma medição, usada para aceitar, repetir ou sugerir um caminho alternativo.
+Indicação de quão confiável é uma medição, usada para aceitar, repetir ou sugerir um caminho alternativo. Medir igual várias vezes não basta: a confiança alta exige um aparelho conferido.
+
+**Aparelho conferido**:
+Modelo de iPhone em que a escala da medição foi comparada com um gabarito de tamanho conhecido e o mapa de profundidade está alinhado com a imagem.
+_Evitar_: aparelho homologado, aparelho compatível
 
 **Medida alterada pelo cliente**:
 Medida que o cliente corrigiu manualmente depois da medição; a responsabilidade por erro nela passa a ser do cliente.

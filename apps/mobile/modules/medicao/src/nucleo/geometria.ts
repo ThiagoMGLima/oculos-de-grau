@@ -114,7 +114,7 @@ function medirPeloMapa(quadro: QuadroBruto, parametros: Parametros): MedidaQuadr
 }
 
 /** Centros de rotação dos dois olhos no sistema da câmera. */
-function olhosNoMapa({ rosto, mapa, intrinsecos }: QuadroBruto, parametros: Parametros) {
+export function olhosNoMapa({ rosto, mapa, intrinsecos }: QuadroBruto, parametros: Parametros) {
   if (!rosto || !mapa) return null;
   const localizar = (pupila: Ponto2D) => {
     const direcao = reta(pupila, intrinsecos);
@@ -127,7 +127,7 @@ function olhosNoMapa({ rosto, mapa, intrinsecos }: QuadroBruto, parametros: Para
 }
 
 /** Direção da reta que sai da câmera e passa pelo pixel, com z = 1. */
-const reta = (p: Ponto2D, k: Intrinsecos): Ponto3D => ({
+export const reta = (p: Ponto2D, k: Intrinsecos): Ponto3D => ({
   x: (p.x - k.cx) / k.fx,
   y: (p.y - k.cy) / k.fy,
   z: 1,

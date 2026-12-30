@@ -17,13 +17,14 @@ export function desvioRobusto(valores: readonly number[]): number {
  * Junta as medidas dos quadros válidos de um método: descarta quadros
  * discrepantes e usa a mediana. Saída em décimos de mm (ADR 0007).
  *
- * `bordaRuim`: a borda da íris apareceu mal ou não apareceu, e as pupilas são menos confiáveis.
+ * `duvidosa`: há motivo para não confiar nas medidas, por mais que elas se repitam
+ * (a borda da íris mal apareceu, ou o sensor informou dados que não batem).
  */
 export function agregar(
   medidas: readonly MedidaQuadro[],
   metodo: MetodoEscala,
   parametros: Parametros,
-  bordaRuim = false,
+  duvidosa = false,
 ): ResultadoMetodo | null {
   if (medidas.length === 0) return null;
 
@@ -45,9 +46,17 @@ export function agregar(
   const diametroIrisMm = diametros.length ? mediana(diametros) : undefined;
 
   let confianca = classificar(dispersaoDp, fracaoDescartada, parametros);
-  // Repetir bem não é acertar: a íris varia ~4% entre pessoas, e isso não aparece na dispersão.
-  if (metodo === 'iris' && confianca === 'alta') confianca = 'media';
-  if (bordaRuim || !irisPlausivel(diametroIrisMm, parametros) || usadas.length < parametros.quadrosMinimos) confianca = 'baixa';
+  // Repetir bem não é acertar: um erro de escala é igual em todos os quadros.
+  if (confianca === 'alta' && !(metodo === 'mapa' && parametros.escalaConferida)) confianca = 'media';
+  // A íris varia ~4% entre pessoas (~2,7 mm na DP): sozinha, não serve para fazer lentes.
+  if (
+    metodo === 'iris' ||
+    duvidosa ||
+    !irisPlausivel(diametroIrisMm, parametros) ||
+    usadas.length < parametros.quadrosMinimos
+  ) {
+    confianca = 'baixa';
+  }
 
   return {
     metodo,

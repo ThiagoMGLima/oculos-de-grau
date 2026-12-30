@@ -67,6 +67,12 @@ export function profundidadeDoOlho(
   return estimativas.length >= PONTOS_MINIMOS ? mediaAparada(estimativas) : null;
 }
 
+/** Ponto da pele na direção `reta` (z = 1), lido no mapa; `z` é a distância aproximada, em mm. */
+export function pontoDaPele(mapa: MapaProfundidade, reta: Ponto3D, z: number): Ponto3D | null {
+  const perto = pontosNaJanela(mapa, reta, 2, z).map((p) => p.z);
+  return perto.length >= 5 ? escalar(reta, medianaDe(perto)) : null;
+}
+
 /**
  * Posição da linha média do nariz ao longo da reta entre os olhos, em mm a
  * partir de `od`: é a própria DNP do OD.

@@ -4,6 +4,7 @@ import { PARAMETROS_PADRAO } from './parametros';
 import { criarSessao } from './sessao';
 import { olhoSintetico } from './teste/olhoSintetico';
 import { rostoSintetico, type OpcoesRosto } from './teste/rostoSintetico';
+import type { MapaProfundidade } from './tipos';
 
 /** Rosto com os recortes dos olhos; `abertura` pequena esconde a borda da íris sem passar pela checagem de piscada. */
 function comRecortes(opcoes: OpcoesRosto, abertura: number) {
@@ -50,8 +51,27 @@ describe('sessão de medição', () => {
     const { mapa, iris } = sessao.resultado();
     expect(Math.abs(mapa!.dp - 630)).toBeLessThanOrEqual(2);
     expect(Math.abs(mapa!.diametroIrisMm! - 11.7)).toBeLessThan(0.2);
-    expect(mapa!.confianca).toBe('alta');
+    expect(mapa!.confianca).toBe('media');
     expect(iris!.diametroIrisMm).toBeUndefined();
+  });
+
+  it('sensor com dados que não batem: a medida sai, mas com confiança baixa e o motivo registrado', () => {
+    const comSensor = (sensor: Partial<MapaProfundidade>) => {
+      const sessao = criarSessao({ ...PARAMETROS_PADRAO, quadrosAlvo: 8, preparoMs: 0, escalaConferida: true });
+      for (let i = 0; i < 8; i++) {
+        const quadro = comRecortes({ comMapa: true, t: i * 33 }, 0.8);
+        quadro.mapa = { ...quadro.mapa!, ...sensor };
+        sessao.adicionar(quadro);
+      }
+      return sessao.resultado().mapa!;
+    };
+    const bom = { fxNaImagem: 1400, larguraReferencia: 4032, absoluta: true };
+    expect(comSensor(bom)).toMatchObject({
+      confianca: 'alta',
+      sensor: { fxImagem: 1400, fxMapa: 1400, larguraReferencia: 4032, absoluta: true },
+    });
+    expect(comSensor({ ...bom, absoluta: false }).confianca).toBe('baixa');
+    expect(comSensor({ ...bom, fxNaImagem: 1330 })).toMatchObject({ confianca: 'baixa', sensor: { fxMapa: 1330 } });
   });
 
   it('íris encoberta: pede para abrir os olhos, não conta o quadro e não recomeça o preparo', () => {

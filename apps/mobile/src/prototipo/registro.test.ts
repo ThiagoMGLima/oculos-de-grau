@@ -27,10 +27,11 @@ describe('montarRegistro', () => {
     const registro = montarRegistro({
       participante: 'P07',
       aparelho: 'iPhone 14',
+      versaoSistema: '26.2',
       referencia: { dnpOD: '31,5', dnpOE: '32' },
       resultado: {
         iris: { metodo: 'iris', dnpOD: 312, dnpOE: 322, dp: 634, confianca: 'media', dispersaoDp: 0.3, quadrosUsados: 30, quadrosDescartados: 0 },
-        mapa: { metodo: 'mapa', dnpOD: 314, dnpOE: 321, dp: 635, confianca: 'alta', dispersaoDp: 0.2, diametroIrisMm: 11.8, quadrosUsados: 30, quadrosDescartados: 0 },
+        mapa: { metodo: 'mapa', dnpOD: 314, dnpOE: 321, dp: 635, confianca: 'alta', dispersaoDp: 0.2, diametroIrisMm: 11.8, sensor: { fxImagem: 1270, fxMapa: 1271, absoluta: true }, quadrosUsados: 30, quadrosDescartados: 0 },
       },
       data: new Date('2027-01-10T12:00:00Z'),
     });
@@ -38,11 +39,12 @@ describe('montarRegistro', () => {
       participante: 'P07',
       aparelho: 'iPhone 14',
       sistema: 'ios',
+      versaoSistema: '26.2',
       data: '2027-01-10T12:00:00.000Z',
       referencia: { dnpOD: 315, dnpOE: 320, dp: 635 },
       resultados: {
         iris: { dnpOD: 312, dnpOE: 322, dp: 634, confianca: 'media', dispersaoDp: 0.3 },
-        mapa: { dnpOD: 314, dnpOE: 321, dp: 635, confianca: 'alta', dispersaoDp: 0.2, diametroIrisMm: 11.8 },
+        mapa: { dnpOD: 314, dnpOE: 321, dp: 635, confianca: 'alta', dispersaoDp: 0.2, diametroIrisMm: 11.8, sensor: { fxImagem: 1270, fxMapa: 1271, absoluta: true } },
       },
     });
   });

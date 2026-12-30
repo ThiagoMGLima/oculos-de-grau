@@ -2,6 +2,7 @@
  * Câmera de medição em tela cheia: oval-guia, mensagens das checagens e barra
  * de progresso. Usada pela jornada de compra e pelo modo teste de precisão.
  */
+import * as Device from 'expo-device';
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -9,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { cores, espaco, LARGURA_MAXIMA, raio } from '../tema';
 import {
+  aparelhoConferido,
   criarSessao,
   MedicaoView,
   PARAMETROS_PADRAO,
@@ -39,7 +41,12 @@ const TEXTO_ETAPA: Record<EtapaAbertura, string> = {
   analise_lenta: 'Conexão lenta, ainda carregando a análise…',
 };
 
-const novaSessao = () => criarSessao(Platform.OS === 'web' ? PARAMETROS_WEB : PARAMETROS_PADRAO);
+const novaSessao = () =>
+  criarSessao(
+    Platform.OS === 'web'
+      ? PARAMETROS_WEB
+      : { ...PARAMETROS_PADRAO, escalaConferida: aparelhoConferido(Device.modelName) },
+  );
 
 export function CameraMedicao({
   aoConcluir,
@@ -118,7 +125,9 @@ export function CameraMedicao({
         <View style={[estilos.oval, { borderColor: ok ? '#5fd39b' : 'rgba(255,255,255,0.85)' }]} />
       </View>
 
-      <View style={[estilos.topo, { paddingTop: insets.top + espaco.md }]}>
+      <View style={[estilos.topo, { paddingTop: insets.top + espaco.xs }]}>
+        {/* Colado à borda de cima, perto da lente: olhar para a própria imagem desloca as pupilas. */}
+        <Text style={estilos.lente}>▲ Olhe para a lente da câmera</Text>
         <View style={[estilos.balao, ok && { backgroundColor: 'rgba(30,120,80,0.85)' }]}>
           <Text style={estilos.balaoTexto}>{mensagem}</Text>
         </View>
@@ -174,6 +183,7 @@ const estilos = StyleSheet.create({
   guia: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   oval: { width: '64%', aspectRatio: 0.74, borderRadius: 999, borderWidth: 3, borderStyle: 'dashed' },
   topo: { position: 'absolute', top: 0, left: 0, right: 0, alignItems: 'center', paddingHorizontal: espaco.lg },
+  lente: { color: '#fff', fontSize: 14, fontWeight: '700', marginBottom: espaco.sm },
   balao: {
     backgroundColor: 'rgba(0,0,0,0.6)',
     borderRadius: raio.pill,

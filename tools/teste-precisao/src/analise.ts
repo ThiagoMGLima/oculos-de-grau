@@ -119,6 +119,27 @@ function conferirEscala(registros: readonly RegistroTeste[]): string[] {
   });
 }
 
+/** Diferença entre as distâncias focais do mapa e da imagem a partir da qual vale avisar, em fração. */
+const DIFERENCA_FOCAL_MAXIMA = 0.01;
+/** Referência informada pelo ARKit nos aparelhos em que o mapa vinha 5% mais aberto que a imagem. */
+const LARGURA_DO_DEFEITO = 3248;
+
+function conferirSensor(registros: readonly RegistroTeste[]): string[] {
+  const avisos = new Set<string>();
+  for (const r of registros) {
+    const s = r.resultados.mapa?.sensor;
+    if (!s) continue;
+    const aparelho = rotuloAparelho(r);
+    if (s.absoluta === false) avisos.add(`${aparelho}: o sensor informou distância relativa, e não absoluta. O método mapa não vale nele.`);
+    if (s.fxMapa === undefined) avisos.add(`${aparelho}: o mapa veio sem calibração própria.`);
+    else if (Math.abs(s.fxMapa / s.fxImagem - 1) > DIFERENCA_FOCAL_MAXIMA)
+      avisos.add(`${aparelho}: as distâncias focais do mapa e da imagem não batem.`);
+    if (s.larguraReferencia === LARGURA_DO_DEFEITO)
+      avisos.add(`${aparelho}: a calibração do mapa tem a mesma referência (${LARGURA_DO_DEFEITO} px) de aparelhos com o mapa desalinhado. Rode "Conferir aparelho".`);
+  }
+  return [...avisos].sort();
+}
+
 function verificar(registros: readonly RegistroTeste[]): Pick<Analise, 'pupilometro' | 'avisos'> {
   const primeiro = new Map<string, RegistroTeste>();
   const divergentes = new Set<string>();
@@ -145,7 +166,7 @@ function verificar(registros: readonly RegistroTeste[]): Pick<Analise, 'pupilome
             10,
         };
 
-  return { pupilometro, avisos: [...avisos, ...conferirEscala(registros)] };
+  return { pupilometro, avisos: [...avisos, ...conferirSensor(registros), ...conferirEscala(registros)] };
 }
 
 export function analisar(registros: readonly RegistroTeste[], criterio: Criterio): Analise {

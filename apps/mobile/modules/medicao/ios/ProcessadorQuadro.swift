@@ -255,9 +255,12 @@ final class ProcessadorQuadro {
     // A calibração do próprio mapa, quando vem; senão, a da imagem reduzida.
     let escala = Double(larguraNativa) / Double(larguraImagem)
     let nativos: Intrinsecos
+    var larguraReferencia: Double?
     if let calibracao = metros.cameraCalibrationData {
       let m = calibracao.intrinsicMatrix
-      let reducao = Double(larguraNativa) / Double(calibracao.intrinsicMatrixReferenceDimensions.width)
+      let referencia = Double(calibracao.intrinsicMatrixReferenceDimensions.width)
+      let reducao = Double(larguraNativa) / referencia
+      larguraReferencia = referencia
       nativos = Intrinsecos(fx: Double(m.columns.0.x) * reducao, fy: Double(m.columns.1.y) * reducao,
                             cx: Double(m.columns.2.x) * reducao, cy: Double(m.columns.2.y) * reducao)
     } else {
@@ -291,13 +294,18 @@ final class ProcessadorQuadro {
         if valor.isFinite, valor > 0 { mm[j * largura + i] = valor * 1000 }
       }
     }
-    return [
+    var recorte: [String: Any] = [
       "intrinsecos": orientacao.aplicar(nativos, larguraNativa, alturaNativa).dicionario,
       "x": x, "y": y, "largura": largura, "altura": altura,
       "mm": mm.withUnsafeBufferPointer { Data(buffer: $0) },
-      "fxNaImagem": nativos.fx / escala,
       "absoluta": metros.depthDataAccuracy == .absolute,
     ]
+    // Sem calibração própria os dois valores seriam iguais por construção: melhor não informar.
+    if let larguraReferencia {
+      recorte["fxNaImagem"] = nativos.fx / escala
+      recorte["larguraReferencia"] = larguraReferencia
+    }
+    return recorte
   }
 
   private static func graus(_ radianos: Double) -> Double { radianos * 180 / .pi }
