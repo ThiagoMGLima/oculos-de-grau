@@ -1,0 +1,55 @@
+# Compila o app para iPhone, sem assinar: pega erro no Swift sem precisar de Mac
+# nem de conta Apple Developer. Não gera nada que dê para instalar; isso é com o EAS.
+name: iOS
+
+on:
+  # Mac gasta a cota de minutos mais rápido que Linux: só roda quando algo nativo muda.
+  pull_request:
+    paths:
+      - .github/workflows/ios.yml
+      - apps/mobile/app.json
+      - apps/mobile/package.json
+      - apps/mobile/modules/*/expo-module.config.json
+      - apps/mobile/modules/*/ios/**
+      - pnpm-lock.yaml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compilar:
+    name: Compilar para iPhone
+    # Mesmo Xcode que o EAS Build usa para o SDK 58 do Expo (27.1).
+    runs-on: xcode-27
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.13.0 # igual ao eas.json
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Gerar o projeto do Xcode
+        run: pnpm exec expo prebuild --platform ios --no-install
+      - name: Instalar os pods
+        run: pod install --project-directory=ios
+      - name: Compilar
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -workspace ios/*.xcworkspace \
+            -scheme "$(basename ios/*.xcodeproj .xcodeproj)" \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            | xcbeautify --renderer github-actions
