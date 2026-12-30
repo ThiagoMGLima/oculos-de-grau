@@ -52,7 +52,8 @@ export function calcularPose(
   const frente = { x: r(0, 2), y: r(1, 2), z: r(2, 2) };
   return {
     guinada: graus(Math.atan2(frente.x, frente.z)),
-    arfagem: graus(Math.atan2(frente.y, frente.z)),
+    // O MediaPipe usa y para cima; no contrato, arfagem positiva é para baixo.
+    arfagem: graus(Math.atan2(-frente.y, frente.z)),
     rolagem,
   };
 }

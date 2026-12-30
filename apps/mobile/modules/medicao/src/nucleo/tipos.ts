@@ -18,7 +18,12 @@ export type Ponto3D = { x: number; y: number; z: number };
 /** Intrínsecos da câmera em pixels, na mesma resolução das coordenadas dos landmarks. */
 export type Intrinsecos = { fx: number; fy: number; cx: number; cy: number };
 
-/** Ângulos da cabeça em graus; 0 = de frente para a câmera. */
+/**
+ * Ângulos da cabeça em graus; 0 = de frente para a câmera. Os sinais importam,
+ * porque a medição corrige a pose: guinada positiva = rosto apontando para a
+ * direita da imagem; arfagem positiva = para baixo; rolagem positiva = olho
+ * esquerdo do cliente mais baixo na imagem.
+ */
 export type Pose = { guinada: number; arfagem: number; rolagem: number };
 
 export type RostoBruto = {

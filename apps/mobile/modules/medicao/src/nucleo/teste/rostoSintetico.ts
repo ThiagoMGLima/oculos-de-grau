@@ -23,7 +23,10 @@ export type OpcoesRosto = {
   intrinsecos?: Intrinsecos;
   luminancia?: number;
   abertura?: number;
+  /** Cabeça virada para a direita da imagem (+), em graus. */
   guinada?: number;
+  /** Cabeça para baixo (+), em graus. */
+  arfagem?: number;
   comProfundidade?: boolean;
   t?: number;
 };
@@ -46,28 +49,38 @@ export function rostoSintetico(opcoes: OpcoesRosto = {}): QuadroBruto {
     luminancia = 0.5,
     abertura = 1,
     guinada = 0,
+    arfagem = 0,
     comProfundidade = false,
     t = 0,
   } = opcoes;
 
-  const rad = (rolagem * Math.PI) / 180;
-  const girar = (dx: number, dy: number) => ({
-    x: deslocamentoX + dx * Math.cos(rad) - dy * Math.sin(rad),
-    y: deslocamentoY + dx * Math.sin(rad) + dy * Math.cos(rad),
-  });
-
+  const rad = (g: number) => (g * Math.PI) / 180;
+  const [r, g, a] = [rad(rolagem), rad(guinada), rad(arfagem)];
+  // Gira a cabeça em torno do meio da linha dos olhos: arfagem, depois guinada, depois rolagem.
+  const girar = (p: Ponto3D): Ponto3D => {
+    const p1 = { x: p.x, y: p.y * Math.cos(a) - p.z * Math.sin(a), z: p.y * Math.sin(a) + p.z * Math.cos(a) };
+    const p2 = { x: p1.x * Math.cos(g) - p1.z * Math.sin(g), y: p1.y, z: p1.x * Math.sin(g) + p1.z * Math.cos(g) };
+    return { x: p2.x * Math.cos(r) - p2.y * Math.sin(r), y: p2.x * Math.sin(r) + p2.y * Math.cos(r), z: p2.z };
+  };
   // Centros de rotação dos olhos, atrás do plano das pupilas.
   // O olho direito do cliente fica do lado de x menor (esquerda da imagem).
-  const zRotacao = distancia + pupilaAoCentroRotacao;
-  const rotOD = { ...girar(-dnpOD, 0), z: zRotacao };
-  const rotOE = { ...girar(dnpOE, 0), z: zRotacao };
+  const naCena = (p: Ponto3D): Ponto3D => {
+    const q = girar(p);
+    return { x: q.x + deslocamentoX, y: q.y + deslocamentoY, z: q.z + distancia + pupilaAoCentroRotacao };
+  };
+  const rotOD = naCena({ x: -dnpOD, y: 0, z: 0 });
+  const rotOE = naCena({ x: dnpOE, y: 0, z: 0 });
 
   // Olhando para a câmera, a pupila fica na reta câmera–centro de rotação.
   const pupila = (r: Ponto3D) => aproximar(r, pupilaAoCentroRotacao);
   const pupilaOD = pupila(rotOD);
   const pupilaOE = pupila(rotOE);
 
-  const ponte = { ...girar(0, 0), z: distancia - ponteAFrente };
+  const ponte = naCena({ x: 0, y: 0, z: -(ponteAFrente + pupilaAoCentroRotacao) });
+
+  // A pose informada sai da direção do rosto já girado, como no ARKit e no MediaPipe.
+  const frente = girar({ x: 0, y: 0, z: -1 });
+  const graus = (v: number) => (v * 180) / Math.PI;
 
   const projetar = (p: Ponto3D): Ponto2D => ({
     x: intrinsecos.cx + (intrinsecos.fx * p.x) / p.z,
@@ -95,7 +108,11 @@ export function rostoSintetico(opcoes: OpcoesRosto = {}): QuadroBruto {
       irisOD: contorno(pupilaOD),
       irisOE: contorno(pupilaOE),
       ponte: projetar(ponte),
-      pose: { guinada, arfagem: 0, rolagem },
+      pose: {
+        guinada: graus(Math.atan2(frente.x, -frente.z)),
+        arfagem: graus(Math.atan2(frente.y, -frente.z)),
+        rolagem,
+      },
       aberturaOD: abertura,
       aberturaOE: abertura,
     },

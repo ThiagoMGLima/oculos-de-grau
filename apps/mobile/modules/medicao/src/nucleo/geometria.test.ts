@@ -92,6 +92,27 @@ describe('medirQuadro', () => {
     });
   });
 
+  it.each([
+    { guinada: 5 },
+    { guinada: -5 },
+    { guinada: 8, arfagem: 15, rolagem: 8 },
+    { guinada: -8, arfagem: -15, rolagem: 8 },
+    { guinada: 5, deslocamentoX: 35, deslocamentoY: -25 },
+  ])('corrige a cabeça virada: %o', (pose) => {
+    const quadro = rostoSintetico({ dnpOD: 30, dnpOE: 33, comProfundidade: true, ...pose });
+    for (const metodo of ['iris', 'profundidade'] as const) {
+      esperarMedidas(medirQuadro(quadro, metodo, PARAMETROS_PADRAO), { dnpOD: 30, dnpOE: 33 });
+    }
+  });
+
+  it('sem a pose, 5° de guinada errariam ~2 mm em cada DNP', () => {
+    const quadro = rostoSintetico({ dnpOD: 31, dnpOE: 32, guinada: 5 });
+    quadro.rosto!.pose = { guinada: 0, arfagem: 0, rolagem: 0 };
+    const medida = medirQuadro(quadro, 'iris', PARAMETROS_PADRAO)!;
+    expect(medida.dnpOD - 31).toBeGreaterThan(1.8);
+    expect(medida.dnpOE - 32).toBeLessThan(-1.8);
+  });
+
   it('informa a distância usada', () => {
     const quadro = rostoSintetico({ distancia: 420 });
     expect(medirQuadro(quadro, 'iris', PARAMETROS_PADRAO)!.distancia).toBeCloseTo(420, 0);

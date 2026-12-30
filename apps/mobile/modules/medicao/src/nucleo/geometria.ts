@@ -1,5 +1,5 @@
 import type { Parametros } from './parametros';
-import type { MedidaQuadro, MetodoEscala, Ponto2D, QuadroBruto } from './tipos';
+import type { MedidaQuadro, MetodoEscala, Ponto2D, Ponto3D, QuadroBruto } from './tipos';
 
 /**
  * Distância da câmera ao plano das pupilas, em mm, pelo método de escala pedido.
@@ -31,6 +31,9 @@ export function estimarDistancia(
  * entre a câmera e o centro de rotação do olho. Olhando para longe, a pupila fica
  * à frente do centro de rotação: por isso as DNPs de longe são as distâncias da
  * ponte do nariz aos centros de rotação, obtidos prolongando aquela reta.
+ *
+ * A cabeça quase nunca está exatamente de frente: a guinada e a arfagem do quadro
+ * são usadas para medir no referencial do rosto, não no da câmera.
  */
 export function medirQuadro(
   quadro: QuadroBruto,
@@ -47,30 +50,52 @@ export function medirQuadro(
     );
   }
 
-  // Pixel → mm num plano à profundidade z, com origem no eixo da câmera.
-  const emMm = (p: Ponto2D, z: number): Ponto2D => ({
-    x: ((p.x - intrinsecos.cx) * z) / intrinsecos.fx,
-    y: ((p.y - intrinsecos.cy) * z) / intrinsecos.fy,
+  // Direção da reta que sai da câmera e passa pelo pixel, com z = 1.
+  const reta = (p: Ponto2D): Ponto3D => ({
+    x: (p.x - intrinsecos.cx) / intrinsecos.fx,
+    y: (p.y - intrinsecos.cy) / intrinsecos.fy,
+    z: 1,
   });
+  const retaOD = reta(rosto.pupilaOD);
+  const retaOE = reta(rosto.pupilaOE);
 
-  const fatorConvergencia = (distancia + parametros.pupilaAoCentroRotacaoMm) / distancia;
-  const centroRotacao = (pupila: Ponto2D): Ponto2D => {
-    const p = emMm(pupila, distancia);
-    return { x: p.x * fatorConvergencia, y: p.y * fatorConvergencia };
-  };
+  // Para onde o rosto aponta. Com a cabeça virada, um olho fica mais longe da
+  // câmera que o outro: a linha dos olhos é perpendicular à frente do rosto.
+  const frenteX = Math.tan(radianos(rosto.pose.guinada));
+  const frenteY = Math.tan(radianos(rosto.pose.arfagem));
 
-  const od = centroRotacao(rosto.pupilaOD);
-  const oe = centroRotacao(rosto.pupilaOE);
-  const ponte = emMm(rosto.ponte, distancia - parametros.ponteAFrenteDasPupilasMm);
+  // Essa diferença de profundidade depende da DP, que depende dela: converge em poucas voltas.
+  let od = escalar(retaOD, distancia + parametros.pupilaAoCentroRotacaoMm);
+  let oe = escalar(retaOE, distancia + parametros.pupilaAoCentroRotacaoMm);
+  for (let volta = 0; volta < 4; volta++) {
+    const desnivel = (oe.x - od.x) * frenteX + (oe.y - od.y) * frenteY;
+    od = escalar(retaOD, distancia - desnivel / 2 + parametros.pupilaAoCentroRotacaoMm);
+    oe = escalar(retaOE, distancia + desnivel / 2 + parametros.pupilaAoCentroRotacaoMm);
+  }
 
   // DNPs medidas ao longo da linha dos olhos, para não depender da inclinação da cabeça.
-  const dp = Math.hypot(oe.x - od.x, oe.y - od.y);
-  const linha = { x: (oe.x - od.x) / dp, y: (oe.y - od.y) / dp };
-  const dnpOD = (ponte.x - od.x) * linha.x + (ponte.y - od.y) * linha.y;
-  const dnpOE = (oe.x - ponte.x) * linha.x + (oe.y - ponte.y) * linha.y;
+  const olhos = subtrair(oe, od);
+  const dp = Math.hypot(olhos.x, olhos.y, olhos.z);
+  const linha = escalar(olhos, 1 / dp);
+
+  // A ponte fica à frente da linha dos olhos na direção do rosto, não na da
+  // câmera: sem isto, cada grau de guinada passaria ~0,4 mm de uma DNP para a outra.
+  const modulo = Math.hypot(frenteX, frenteY, 1);
+  const frente = { x: frenteX / modulo, y: frenteY / modulo, z: -1 / modulo };
+  const aFrente = parametros.ponteAFrenteDasPupilasMm + parametros.pupilaAoCentroRotacaoMm;
+  const retaPonte = reta(rosto.ponte);
+  const ponte = escalar(retaPonte, (produtoEscalar(od, frente) + aFrente) / produtoEscalar(retaPonte, frente));
+
+  const dnpOD = produtoEscalar(subtrair(ponte, od), linha);
+  const dnpOE = dp - dnpOD;
 
   return { dnpOD, dnpOE, dp, distancia };
 }
+
+const radianos = (graus: number) => (graus * Math.PI) / 180;
+const escalar = (p: Ponto3D, k: number): Ponto3D => ({ x: p.x * k, y: p.y * k, z: p.z * k });
+const subtrair = (a: Ponto3D, b: Ponto3D): Ponto3D => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
+const produtoEscalar = (a: Ponto3D, b: Ponto3D) => a.x * b.x + a.y * b.y + a.z * b.z;
 
 /**
  * Diâmetro da íris em pixels, pelo par de pontos opostos mais próximo da

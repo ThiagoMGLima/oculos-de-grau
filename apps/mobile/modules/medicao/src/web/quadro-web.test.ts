@@ -96,6 +96,16 @@ describe('calcularPose', () => {
     expect(Math.abs(calcularPose({ data }, od, oe).guinada)).toBeCloseTo(10);
   });
 
+  it('sinais da pose: + para a direita da imagem e para baixo', () => {
+    const a = (10 * Math.PI) / 180;
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    // Terceira coluna = frente do rosto, com y para cima.
+    const direita = [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, -40, 1];
+    const baixo = [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, -40, 1];
+    expect(calcularPose({ data: direita }, od, oe).guinada).toBeCloseTo(10);
+    expect(calcularPose({ data: baixo }, od, oe).arfagem).toBeCloseTo(10);
+  });
+
   it('aceita a matriz em linha maior', () => {
     const a = (10 * Math.PI) / 180;
     const data = [Math.cos(a), 0, Math.sin(a), 0, 0, 1, 0, 0, -Math.sin(a), 0, Math.cos(a), -40, 0, 0, 0, 1];

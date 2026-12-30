@@ -84,7 +84,7 @@ Cada transição registra ator (cliente, ótica, sistema, equipe) e momento num 
 
 1. Instruções: sem óculos, boa luz, celular na altura dos olhos a cerca de 40 cm.
 2. Checagens em tempo real: rosto de frente (inclinação < ~5°), olhos abertos, distância na faixa, iluminação. A captura só libera quando tudo passa.
-3. Captura de ~30 quadros válidos, descarte de outliers e uso da mediana.
+3. Captura de ~30 quadros válidos, descarte de outliers e uso da mediana. Em cada quadro, a guinada e a arfagem da cabeça são corrigidas na conta (sem isso, 1° de guinada desloca ~0,4 mm de uma DNP para a outra).
 4. Resultado com confiança da medição. Confiança baixa → repetir ou caminho alternativo (medida informada ou medição numa ótica parceira).
 5. Tela de conferência: o cliente pode alterar dentro de limites realistas. Uma diferença grande gera aviso, e o pedido chega marcado como medida alterada pelo cliente.
 
