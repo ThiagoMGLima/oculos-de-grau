@@ -9,7 +9,7 @@ import { View } from 'react-native';
 
 import type { MedicaoViewProps, MedicaoViewRef } from './Medicao.types';
 import { obterConexoesMalha, obterDetector } from './web/detector';
-import { montarQuadro } from './web/quadro-web';
+import { emCinza, montarQuadro, regioesDosOlhos, type Regiao } from './web/quadro-web';
 
 /** Intervalo mínimo entre quadros analisados (~15 por segundo). */
 const INTERVALO_MS = 66;
@@ -69,6 +69,15 @@ export default function MedicaoView({
     const amostra = document.createElement('canvas');
     amostra.width = amostra.height = 24;
     const ctxAmostra = amostra.getContext('2d', { willReadFrequently: true })!;
+
+    const olho = document.createElement('canvas');
+    const ctxOlho = olho.getContext('2d', { willReadFrequently: true })!;
+    const recortar = (v: HTMLVideoElement, r: Regiao) => {
+      olho.width = r.largura;
+      olho.height = r.altura;
+      ctxOlho.drawImage(v, r.x, r.y, r.largura, r.altura, 0, 0, r.largura, r.altura);
+      return { ...r, pixels: emCinza(ctxOlho.getImageData(0, 0, r.largura, r.altura).data) };
+    };
 
     const luminancia = (v: HTMLVideoElement) => {
       ctxAmostra.drawImage(v, 0, 0, 24, 24);
@@ -203,15 +212,18 @@ export default function MedicaoView({
           const saida = detector.detectForVideo(v, t);
           if (tela.current) desenharMalha(tela.current, v, callbacks.current.malha ? saida : null);
           // O quadro na tela é o mesmo que foi analisado: a malha nunca fica atrasada em relação ao olho.
-          callbacks.current.onQuadro(
-            montarQuadro({
-              t,
-              largura: v.videoWidth,
-              altura: v.videoHeight,
-              luminancia: luminancia(v),
-              saida,
-            }),
-          );
+          const quadro = montarQuadro({
+            t,
+            largura: v.videoWidth,
+            altura: v.videoHeight,
+            luminancia: luminancia(v),
+            saida,
+          });
+          if (quadro.rosto) {
+            const { od, oe } = regioesDosOlhos(quadro.rosto, quadro.largura, quadro.altura);
+            if (od.largura > 0 && od.altura > 0) quadro.recortes = { od: recortar(v, od), oe: recortar(v, oe) };
+          }
+          callbacks.current.onQuadro(quadro);
         };
         passo();
       } catch (erro) {

@@ -6,6 +6,8 @@ export type Problema =
   | 'sem_rosto'
   | 'rosto_virado'
   | 'olhos_fechados'
+  /** A pálpebra ou os cílios cobrem a borda da íris. Não sai daqui: é a sessão que descobre. */
+  | 'iris_encoberta'
   | 'muito_perto'
   | 'muito_longe'
   | 'pouca_luz'

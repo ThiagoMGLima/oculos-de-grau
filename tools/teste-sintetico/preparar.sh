@@ -12,4 +12,4 @@ python3 src/modelo_ict.py dados
 python3 src/pessoas.py dados dados/www "${PESSOAS:-240}"
 ESB=dados/npm/node_modules/.bin/esbuild
 "$ESB" src/pagina.ts --bundle --format=esm --outfile=dados/www/page.js '--external:/mp/*' "--alias:three=$PWD/dados/npm/node_modules/three" --log-level=warning
-"$ESB" src/analise.ts src/varredura.ts --bundle --platform=node --outdir=dados --out-extension:.js=.cjs --log-level=warning
+"$ESB" src/analise.ts src/varredura.ts src/limbo.ts src/tecnicas.ts --bundle --platform=node --outdir=dados --out-extension:.js=.cjs --log-level=warning

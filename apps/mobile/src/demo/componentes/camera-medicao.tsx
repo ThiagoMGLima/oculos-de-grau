@@ -25,6 +25,7 @@ const MENSAGENS: Record<Problema, string> = {
   sem_rosto: 'Posicione o rosto dentro do oval',
   rosto_virado: 'Olhe reto para a câmera, sem inclinar a cabeça',
   olhos_fechados: 'Mantenha os olhos bem abertos',
+  iris_encoberta: 'Abra mais os olhos',
   muito_perto: 'Afaste um pouco o celular',
   muito_longe: 'Aproxime um pouco o celular',
   pouca_luz: 'Procure um lugar mais iluminado',

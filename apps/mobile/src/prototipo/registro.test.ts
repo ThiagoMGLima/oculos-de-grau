@@ -29,7 +29,8 @@ describe('montarRegistro', () => {
       aparelho: 'iPhone 14',
       referencia: { dnpOD: '31,5', dnpOE: '32' },
       resultado: {
-        iris: { metodo: 'iris', dnpOD: 312, dnpOE: 322, dp: 634, confianca: 'alta', dispersaoDp: 0.3, quadrosUsados: 30, quadrosDescartados: 0 },
+        iris: { metodo: 'iris', dnpOD: 312, dnpOE: 322, dp: 634, confianca: 'media', dispersaoDp: 0.3, quadrosUsados: 30, quadrosDescartados: 0 },
+        mapa: { metodo: 'mapa', dnpOD: 314, dnpOE: 321, dp: 635, confianca: 'alta', dispersaoDp: 0.2, diametroIrisMm: 11.8, quadrosUsados: 30, quadrosDescartados: 0 },
       },
       data: new Date('2027-01-10T12:00:00Z'),
     });
@@ -39,7 +40,10 @@ describe('montarRegistro', () => {
       sistema: 'ios',
       data: '2027-01-10T12:00:00.000Z',
       referencia: { dnpOD: 315, dnpOE: 320, dp: 635 },
-      resultados: { iris: { dnpOD: 312, dnpOE: 322, dp: 634, confianca: 'alta' } },
+      resultados: {
+        iris: { dnpOD: 312, dnpOE: 322, dp: 634, confianca: 'media', dispersaoDp: 0.3 },
+        mapa: { dnpOD: 314, dnpOE: 321, dp: 635, confianca: 'alta', dispersaoDp: 0.2, diametroIrisMm: 11.8 },
+      },
     });
   });
 

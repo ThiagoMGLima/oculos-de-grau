@@ -1,6 +1,7 @@
-import { agregar } from './agregacao';
+import { agregar, irisPlausivel } from './agregacao';
 import { checarQuadro, type Problema } from './checagens';
 import { medirQuadro } from './geometria';
+import { refinarPupilas } from './limbo';
 import { PARAMETROS_PADRAO, type Parametros } from './parametros';
 import type { MedidaQuadro, MetodoEscala, QuadroBruto, ResultadoMetodo } from './tipos';
 
@@ -16,7 +17,10 @@ export type EstadoSessao = {
 
 export type ResultadoSessao = Partial<Record<MetodoEscala, ResultadoMetodo>>;
 
-const METODOS: MetodoEscala[] = ['iris', 'profundidade'];
+const METODOS: MetodoEscala[] = ['iris', 'profundidade', 'mapa'];
+
+type Medidas = Record<MetodoEscala, MedidaQuadro[]>;
+const nenhuma = (): Medidas => ({ iris: [], profundidade: [], mapa: [] });
 
 /**
  * Quanto um intervalo entre quadros pode contar para o preparo, em ms. Uma
@@ -31,24 +35,49 @@ const INTERVALO_MAXIMO_PREPARO_MS = 200;
  * disponíveis no aparelho, para o teste de precisão poder compará-los.
  */
 export function criarSessao(parametros: Parametros = PARAMETROS_PADRAO) {
-  const medidas: Record<MetodoEscala, MedidaQuadro[]> = { iris: [], profundidade: [] };
+  const medidas = nenhuma();
+  /** Medidas dos quadros em que a borda da íris não apareceu: só são usadas se faltar dos outros. */
+  const semBorda = nenhuma();
   let quadrosValidos = 0;
+  let quadrosSemBorda = 0;
   /** Tempo observado na sequência atual de quadros sem problemas, e o instante do último deles. */
   let estavelMs = 0;
   let ultimoEstavel: number | null = null;
   let preparo = 0;
+
+  const concluida = () =>
+    quadrosValidos >= parametros.quadrosAlvo || quadrosSemBorda >= parametros.quadrosSemBordaMaximos;
+
+  const medir = (quadro: QuadroBruto, diametroPx?: number) => {
+    const doQuadro: Partial<Record<MetodoEscala, MedidaQuadro>> = {};
+    for (const metodo of METODOS) {
+      const medida = medirQuadro(quadro, metodo, parametros);
+      if (!medida) continue;
+      if (diametroPx !== undefined && metodo !== 'iris') {
+        medida.diametroIris = (diametroPx * medida.distancia) / quadro.intrinsecos.fx;
+      }
+      doQuadro[metodo] = medida;
+    }
+    return doQuadro;
+  };
+  const guardar = (doQuadro: ReturnType<typeof medir>, destino: Medidas) => {
+    for (const metodo of METODOS) {
+      const medida = doQuadro[metodo];
+      if (medida) destino[metodo].push(medida);
+    }
+  };
 
   const estado = (problemas: Problema[]): EstadoSessao => ({
     problemas,
     quadrosValidos,
     preparo,
     progresso: Math.min(1, quadrosValidos / parametros.quadrosAlvo),
-    concluida: quadrosValidos >= parametros.quadrosAlvo,
+    concluida: concluida(),
   });
 
   return {
     adicionar(quadro: QuadroBruto): EstadoSessao {
-      if (quadrosValidos >= parametros.quadrosAlvo) return estado([]);
+      if (concluida()) return estado([]);
 
       const problemas = checarQuadro(quadro, parametros);
       if (problemas.length > 0) {
@@ -65,18 +94,31 @@ export function criarSessao(parametros: Parametros = PARAMETROS_PADRAO) {
       preparo = parametros.preparoMs > 0 ? Math.min(1, estavelMs / parametros.preparoMs) : 1;
       if (estavelMs < parametros.preparoMs) return estado([]);
 
-      quadrosValidos++;
-      for (const metodo of METODOS) {
-        const medida = medirQuadro(quadro, metodo, parametros);
-        if (medida) medidas[metodo].push(medida);
+      const refinado = refinarPupilas(quadro);
+      const doQuadro = medir(refinado?.quadro ?? quadro, refinado?.diametroPx);
+      const diametro = (doQuadro.mapa ?? doQuadro.profundidade)?.diametroIris;
+      // Íris de tamanho impossível: o ajuste agarrou outra borda (cílio, pálpebra).
+      if (quadro.recortes && (!refinado || !irisPlausivel(diametro, parametros))) {
+        // Não recomeça o preparo: o rosto está no lugar, falta só abrir mais os olhos.
+        quadrosSemBorda++;
+        guardar(medir(quadro), semBorda);
+        return estado(['iris_encoberta']);
       }
+      quadrosValidos++;
+      guardar(doQuadro, medidas);
       return estado([]);
     },
 
     resultado(): ResultadoSessao {
       const resultado: ResultadoSessao = {};
+      // Quando a borda some na maioria dos quadros, os poucos aceitos também não são confiáveis.
+      const bordaRara = quadrosSemBorda > quadrosValidos;
       for (const metodo of METODOS) {
-        const r = agregar(medidas[metodo], metodo, parametros);
+        const boas = medidas[metodo];
+        const r =
+          boas.length >= parametros.quadrosMinimos || semBorda[metodo].length === 0
+            ? agregar(boas, metodo, parametros, bordaRara)
+            : agregar([...boas, ...semBorda[metodo]], metodo, parametros, true);
         if (r) resultado[metodo] = r;
       }
       return resultado;

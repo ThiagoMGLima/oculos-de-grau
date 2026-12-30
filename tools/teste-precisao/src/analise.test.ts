@@ -126,4 +126,19 @@ describe('repetições, segunda leitura e navegador', () => {
     ]);
     expect(analisar([base, comDp(630, 1)], CRITERIO).avisos).toEqual([]);
   });
+
+  it('avisa quando a íris média de um aparelho denuncia escala errada', () => {
+    const comIris = (diametro: number, pessoas: number) =>
+      Array.from({ length: pessoas }, (_, i) => {
+        const r = registro(`P${i}`, 'iPhone XR', [310, 320], [310, 320]);
+        r.resultados.mapa = { dnpOD: 310, dnpOE: 320, dp: 630, confianca: 'alta', diametroIrisMm: diametro };
+        return r;
+      });
+    const deEscala = (registros: RegistroTeste[]) =>
+      analisar(registros, CRITERIO).avisos.filter((a) => a.includes('íris média'));
+    expect(deEscala(comIris(11.8, 8))).toEqual([]);
+    expect(deEscala(comIris(12.5, 8))).toHaveLength(1);
+    // Com poucas pessoas, a média ainda pode ser só variação natural.
+    expect(deEscala(comIris(12.5, 5))).toEqual([]);
+  });
 });

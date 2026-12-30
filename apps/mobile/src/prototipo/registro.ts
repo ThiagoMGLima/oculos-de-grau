@@ -26,7 +26,15 @@ export function montarRegistro(dados: {
 
   const resultados: RegistroTeste['resultados'] = {};
   for (const r of Object.values(dados.resultado)) {
-    if (r) resultados[r.metodo] = { dnpOD: r.dnpOD, dnpOE: r.dnpOE, dp: r.dp, confianca: r.confianca };
+    if (r)
+      resultados[r.metodo] = {
+        dnpOD: r.dnpOD,
+        dnpOE: r.dnpOE,
+        dp: r.dp,
+        confianca: r.confianca,
+        dispersaoDp: r.dispersaoDp,
+        ...(r.diametroIrisMm !== undefined && { diametroIrisMm: r.diametroIrisMm }),
+      };
   }
 
   return {

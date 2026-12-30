@@ -23,6 +23,7 @@ import {
   type EstadoSessao,
   type MedicaoViewRef,
   type Problema,
+  type MetodoEscala,
   type QuadroBruto,
   type QuadroSalvo,
   type ResultadoSessao,
@@ -34,11 +35,18 @@ const MENSAGENS: Record<Problema, string> = {
   sem_rosto: 'Posicione o rosto na tela',
   rosto_virado: 'Olhe reto para a câmera, sem inclinar a cabeça',
   olhos_fechados: 'Mantenha os olhos abertos',
+  iris_encoberta: 'Abra mais os olhos',
   muito_perto: 'Afaste um pouco o celular',
   muito_longe: 'Aproxime um pouco o celular',
   pouca_luz: 'Procure um lugar mais iluminado',
   luz_demais: 'Evite luz forte direto no rosto',
   fora_do_centro: 'Centralize o rosto na tela',
+};
+
+const NOME_METODO: Record<MetodoEscala, string> = {
+  iris: 'Escala pela íris',
+  profundidade: 'Escala pelos olhos do ARKit',
+  mapa: 'Escala pelo mapa de profundidade',
 };
 
 type Tela = 'inicio' | 'medindo' | 'resultado';
@@ -147,6 +155,16 @@ function TelaMedicao({
   );
 }
 
+/** As duas distâncias focais, na mesma escala, devem bater: diferença de 1% vira ~0,6 mm na DP. */
+function descreverMapa({ mapa }: QuadroBruto): string {
+  if (!mapa) return 'Sem mapa de profundidade neste quadro.';
+  const leituras = Array.from(mapa.mm).filter((z) => z > 0).length / mapa.mm.length;
+  return (
+    `Mapa: fx ${mapa.fxNaImagem?.toFixed(0) ?? '—'} na escala da imagem, ` +
+    `${Math.round(leituras * 100)}% com leitura, distância ${mapa.absoluta ? 'absoluta' : 'RELATIVA'}.`
+  );
+}
+
 /** Mostra o quadro processado com os pontos detectados: OD deve cair no olho direito do cliente. */
 function TelaConferencia({
   foto,
@@ -189,7 +207,7 @@ function TelaConferencia({
       <Text style={estilos.texto}>
         {r
           ? `Pose: guinada ${r.pose.guinada.toFixed(1)}°, arfagem ${r.pose.arfagem.toFixed(1)}°, rolagem ${r.pose.rolagem.toFixed(1)}°. ` +
-            `Imagem ${foto.largura}×${foto.altura}, fx ${quadro.intrinsecos.fx.toFixed(0)}.`
+            `Imagem ${foto.largura}×${foto.altura}, fx ${quadro.intrinsecos.fx.toFixed(0)}. ${descreverMapa(quadro)}`
           : 'Nenhum rosto neste quadro.'}
       </Text>
       <Botao titulo="Voltar" aoTocar={aoFechar} />
@@ -217,13 +235,14 @@ function TelaResultado({ resultado, aoMedirDeNovo }: { resultado: ResultadoSessa
         (r) =>
           r && (
             <View key={r.metodo} style={estilos.cartao}>
-              <Text style={estilos.subtitulo}>{r.metodo === 'iris' ? 'Escala pela íris' : 'Escala por profundidade'}</Text>
+              <Text style={estilos.subtitulo}>{NOME_METODO[r.metodo]}</Text>
               <Text style={estilos.texto}>
                 DNP OD {formatarMm(r.dnpOD)} · DNP OE {formatarMm(r.dnpOE)} · DP {formatarMm(r.dp)}
               </Text>
               <Text style={estilos.detalhe}>
                 Confiança {r.confianca} · dispersão {r.dispersaoDp.toFixed(2).replace('.', ',')} mm ·{' '}
                 {r.quadrosUsados} quadros ({r.quadrosDescartados} descartados)
+                {r.diametroIrisMm !== undefined && ` · íris ${r.diametroIrisMm.toFixed(2).replace('.', ',')} mm`}
               </Text>
             </View>
           ),

@@ -1,4 +1,4 @@
-import type { Intrinsecos, Ponto2D, Ponto3D, QuadroBruto } from '../tipos';
+import type { Intrinsecos, MapaProfundidade, Ponto2D, Ponto3D, QuadroBruto } from '../tipos';
 
 /**
  * Gera um quadro bruto a partir de um rosto 3D conhecido, como o lado nativo
@@ -28,6 +28,12 @@ export type OpcoesRosto = {
   /** Cabeça para baixo (+), em graus. */
   arfagem?: number;
   comProfundidade?: boolean;
+  /** Mapa do TrueDepth de um rosto simples: pele plana na altura das pálpebras, nariz e olhos sem leitura. */
+  comMapa?: boolean;
+  /** Quanto a pele das pálpebras fica à frente do plano das pupilas, em mm. */
+  palpebraAFrente?: number;
+  /** Altura do nariz na região das plaquetas, em mm. */
+  alturaNariz?: number;
   t?: number;
 };
 
@@ -42,7 +48,7 @@ export function rostoSintetico(opcoes: OpcoesRosto = {}): QuadroBruto {
     deslocamentoY = 0,
     rolagem = 0,
     diametroIris = 11.7,
-    pupilaAoCentroRotacao = 10,
+    pupilaAoCentroRotacao = 11.7,
     centroOlhoAPupila = 8.5,
     ponteAFrente = 12,
     intrinsecos = INTRINSECOS_TESTE,
@@ -51,6 +57,9 @@ export function rostoSintetico(opcoes: OpcoesRosto = {}): QuadroBruto {
     guinada = 0,
     arfagem = 0,
     comProfundidade = false,
+    comMapa = false,
+    palpebraAFrente = 3,
+    alturaNariz = 14,
     t = 0,
   } = opcoes;
 
@@ -126,7 +135,54 @@ export function rostoSintetico(opcoes: OpcoesRosto = {}): QuadroBruto {
     };
   }
 
+  if (comMapa) {
+    const pele = pupilaAoCentroRotacao + palpebraAFrente;
+    quadro.mapa = renderizarMapa({
+      origem: naCena({ x: 0, y: 0, z: 0 }),
+      lateral: girar({ x: 1, y: 0, z: 0 }),
+      baixo: girar({ x: 0, y: 1, z: 0 }),
+      frente,
+      altura: (x, y) => pele + alturaNariz * Math.exp(-((x / 8) ** 2)) * Math.min(1, Math.max(0, (y + 25) / 25)),
+      semLeitura: (x, y) => [-dnpOD, dnpOE].some((olho) => ((x - olho) / 14) ** 2 + (y / 5) ** 2 < 1),
+    });
+  }
+
   return quadro;
+}
+
+/** Mapa em pé do TrueDepth (480×640), da pele dada como altura sobre o plano dos centros de rotação. */
+export const INTRINSECOS_MAPA: Intrinsecos = { fx: 600, fy: 600, cx: 240, cy: 320 };
+
+function renderizarMapa(rosto: {
+  origem: Ponto3D;
+  lateral: Ponto3D;
+  baixo: Ponto3D;
+  frente: Ponto3D;
+  altura: (x: number, y: number) => number;
+  semLeitura: (x: number, y: number) => boolean;
+}): MapaProfundidade {
+  const { fx, fy, cx, cy } = INTRINSECOS_MAPA;
+  const { origem } = rosto;
+  const [largura, altura] = [220, 180];
+  const x0 = Math.round(cx + (fx * origem.x) / origem.z - largura / 2);
+  const y0 = Math.round(cy + (fy * origem.y) / origem.z - altura / 2);
+  const escalar = (a: Ponto3D, b: Ponto3D) => a.x * b.x + a.y * b.y + a.z * b.z;
+  const mm = new Float32Array(largura * altura);
+  for (let j = 0; j < altura; j++) {
+    for (let i = 0; i < largura; i++) {
+      const raio = { x: (x0 + i + 0.5 - cx) / fx, y: (y0 + j + 0.5 - cy) / fy, z: 1 };
+      let z = origem.z - 40;
+      let [x, y] = [0, 0];
+      // Avança pelo raio até encostar na pele.
+      for (let passo = 0; passo < 60; passo++) {
+        const p = { x: raio.x * z - origem.x, y: raio.y * z - origem.y, z: z - origem.z };
+        [x, y] = [escalar(p, rosto.lateral), escalar(p, rosto.baixo)];
+        z += 0.5 * (escalar(p, rosto.frente) - rosto.altura(x, y));
+      }
+      if (!rosto.semLeitura(x, y)) mm[j * largura + i] = z;
+    }
+  }
+  return { intrinsecos: INTRINSECOS_MAPA, x: x0, y: y0, largura, altura, mm };
 }
 
 /** Ponto a `d` mm de `p`, em direção à câmera (origem). */

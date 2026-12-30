@@ -1,7 +1,8 @@
 import fs from 'fs';
 import {medirQuadro as novo} from '../../../apps/mobile/modules/medicao/src/nucleo/geometria';
 import {agregar} from '../../../apps/mobile/modules/medicao/src/nucleo/agregacao';
-import {PARAMETROS_PADRAO as P} from '../../../apps/mobile/modules/medicao/src/nucleo/parametros';
+import {PARAMETROS_PADRAO} from '../../../apps/mobile/modules/medicao/src/nucleo/parametros';
+const P={...PARAMETROS_PADRAO,pupilaAoCentroRotacaoMm:10}; // o do plano pop
 const ppl=JSON.parse(fs.readFileSync('dados/www/people.json','utf8'));let sd=5;const R=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};const G=()=>Math.sqrt(-2*Math.log(R()))*Math.cos(6.28318*R());
 const L=fs.readFileSync(process.argv[2],'utf8').trim().split('\n').map(l=>JSON.parse(l)).filter(s=>s.r.slice(8).every((x:any)=>x.q.rosto));
 const mean=(a:number[])=>a.reduce((s,x)=>s+x,0)/a.length;const std=(a:number[])=>Math.sqrt(mean(a.map(x=>(x-mean(a))**2)));const pc=(a:number[],t:number)=>(100*a.filter(x=>Math.abs(x)<=t).length/a.length).toFixed(0)+'%';

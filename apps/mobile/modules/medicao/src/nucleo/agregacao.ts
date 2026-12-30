@@ -16,11 +16,14 @@ export function desvioRobusto(valores: readonly number[]): number {
 /**
  * Junta as medidas dos quadros válidos de um método: descarta quadros
  * discrepantes e usa a mediana. Saída em décimos de mm (ADR 0007).
+ *
+ * `bordaRuim`: a borda da íris apareceu mal ou não apareceu, e as pupilas são menos confiáveis.
  */
 export function agregar(
   medidas: readonly MedidaQuadro[],
   metodo: MetodoEscala,
   parametros: Parametros,
+  bordaRuim = false,
 ): ResultadoMetodo | null {
   if (medidas.length === 0) return null;
 
@@ -38,17 +41,31 @@ export function agregar(
   const dnpOE = Math.round(mediana(usadas.map((m) => m.dnpOE)) * 10);
   const dispersaoDp = desvioRobusto(usadas.map((m) => m.dp));
   const fracaoDescartada = (medidas.length - usadas.length) / medidas.length;
+  const diametros = usadas.flatMap((m) => m.diametroIris ?? []);
+  const diametroIrisMm = diametros.length ? mediana(diametros) : undefined;
+
+  let confianca = classificar(dispersaoDp, fracaoDescartada, parametros);
+  // Repetir bem não é acertar: a íris varia ~4% entre pessoas, e isso não aparece na dispersão.
+  if (metodo === 'iris' && confianca === 'alta') confianca = 'media';
+  if (bordaRuim || !irisPlausivel(diametroIrisMm, parametros) || usadas.length < parametros.quadrosMinimos) confianca = 'baixa';
 
   return {
     metodo,
     dnpOD,
     dnpOE,
     dp: dnpOD + dnpOE,
-    confianca: classificar(dispersaoDp, fracaoDescartada, parametros),
+    confianca,
     dispersaoDp,
+    ...(diametroIrisMm !== undefined && { diametroIrisMm }),
     quadrosUsados: usadas.length,
     quadrosDescartados: medidas.length - usadas.length,
   };
+}
+
+/** Sem distância medida por sensor não há o que conferir: vale como plausível. */
+export function irisPlausivel(diametroMm: number | undefined, parametros: Parametros): boolean {
+  const [minimo, maximo] = parametros.diametroIrisPlausivelMm;
+  return diametroMm === undefined || (diametroMm >= minimo && diametroMm <= maximo);
 }
 
 function classificar(dispersao: number, fracaoDescartada: number, p: Parametros): Confianca {

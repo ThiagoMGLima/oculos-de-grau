@@ -3,8 +3,11 @@ import {medirQuadro as novo} from '../../../apps/mobile/modules/medicao/src/nucl
 import {medirQuadro as antigo} from '../dados/antigo/geometria';
 import {agregar} from '../../../apps/mobile/modules/medicao/src/nucleo/agregacao';
 import {checarQuadro} from '../../../apps/mobile/modules/medicao/src/nucleo/checagens';
-import {PARAMETROS_WEB as PW} from '../../../apps/mobile/modules/medicao/src/web/parametros-web';
-import {PARAMETROS_PADRAO as PP} from '../../../apps/mobile/modules/medicao/src/nucleo/parametros';
+import {ajustarLimbos} from '../../../apps/mobile/modules/medicao/src/nucleo/limbo';
+import {PARAMETROS_WEB} from '../../../apps/mobile/modules/medicao/src/web/parametros-web';
+import {PARAMETROS_PADRAO} from '../../../apps/mobile/modules/medicao/src/nucleo/parametros';
+// O plano pop põe o centro de rotação a 10 mm da pupila; o app usa 11,7. Aqui a constante acompanha a cena, para medir só o resto.
+const PW={...PARAMETROS_WEB,pupilaAoCentroRotacaoMm:10},PP=PARAMETROS_PADRAO;
 const ppl=JSON.parse(fs.readFileSync('dados/www/people.json','utf8'));
 let sd=1;const R=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};const G=()=>Math.sqrt(-2*Math.log(R()))*Math.cos(6.28318*R());
 const L=fs.readFileSync(process.argv[2],'utf8').trim().split('\n').map(l=>JSON.parse(l)).sort((a,b)=>a.c.k-b.c.k);
@@ -13,6 +16,7 @@ const mean=(a:number[])=>a.reduce((s,x)=>s+x,0)/a.length; const std=(a:number[])
 const pct=(a:number[],t:number)=>100*a.filter(x=>Math.abs(x)<=t+1e-9).length/a.length; const f=(x:number,n=2)=>x.toFixed(n);
 const bracos:Record<string,(x:any,s:any)=>any>={
  'A web atual (íris)':(x,s)=>({q:x.q,m:'iris',P:PW}),
+ 'A2 web com limbo':(x,s)=>({q:comLimbo(x.q,x.rec),m:'iris',P:PW}),
  'A0 web antes da correção':(x,s)=>({q:x.q,m:'iris',P:PW,g:antigo}),
  'B íris, HVID da pessoa':(x,s)=>({q:x.q,m:'iris',P:{...PW,diametroIrisMm:s.c.hvid}}),
  'C sensor ideal':(x,s)=>dep(x,s,0,0,0), 'D sensor 5mm/1°/1°':(x,s)=>dep(x,s,s.e1*5,s.e2,s.e3),
@@ -20,12 +24,16 @@ const bracos:Record<string,(x:any,s:any)=>any>={
 };
 function dep(x:any,s:any,ez:number,eg:number,ea:number){const q=structuredClone(x.q);q.intrinsecos.fx=q.intrinsecos.fy=s.c.f;if(q.rosto){q.rosto.pose.guinada=x.v.gui+eg;q.rosto.pose.arfagem=x.v.arf+ea}
  const z=(e:any)=>({...e,z:e.z+PP.centroOlhoAPupilaMm+ez});q.profundidade={olhoOD:z(x.v.pupOD),olhoOE:z(x.v.pupOE)};return{q,m:'profundidade',P:PW}}
+/** Troca as íris do MediaPipe pelas ajustadas nos recortes; sem recorte ou sem borda visível, null (quadro não conta). */
+function comLimbo(q:any,rec:any){const r=q.rosto;if(!r||!rec?.od)return null;const p=(o:any)=>({...o,pixels:Buffer.from(o.b64,'base64')});const raio=(c:any)=>Math.max(...c.map((a:any)=>a.x),0)/2-Math.min(...c.map((a:any)=>a.x))/2;
+ const j=ajustarLimbos({od:p(rec.od),oe:p(rec.oe)},{od:{centro:r.pupilaOD,raio:raio(r.irisOD)},oe:{centro:r.pupilaOE,raio:raio(r.irisOE)}});if(!j)return null;
+ const c=({centro:{x,y},raio:k}:any)=>[{x:x+k,y},{x,y:y+k},{x:x-k,y},{x,y:y-k}];return{...q,rosto:{...r,pupilaOD:j.od.centro,pupilaOE:j.oe.centro,irisOD:c(j.od),irisOE:c(j.oe)}}}
 const res:Record<string,E[]>={};const rej:Record<string,number>={};let semMed=0;const px:any[]=[];
 for(const s of L){s.e1=G();s.e2=G();s.e3=G();const t=ppl[s.c.id];
  const ok=s.r.slice(8).filter((x:any)=>{const p=checarQuadro(x.q,PW);p.forEach(k=>rej[k]=(rej[k]??0)+1);return !p.length});
  if(ok.length<5){semMed++;if(!process.argv[3])continue}
  const us=process.argv[3]?s.r.slice(8).filter((x:any)=>x.q.rosto):ok; if(!us.length)continue;
- for(const[n,b]of Object.entries(bracos)){const ms=us.map((x:any)=>{const o=b(x,s);return (o.g??novo)(o.q,o.m,o.P)});const o=b(us[0],s);const a=agregar(ms,o.m,o.P)!;
+ for(const[n,b]of Object.entries(bracos)){const ms=us.flatMap((x:any)=>{const o=b(x,s);return o.q?[(o.g??novo)(o.q,o.m,o.P)]:[]});const o=b(us[0],s);const a=agregar(ms,o.m,o.P);if(!a)continue;
   (res[n]??=[]).push({id:s.c.id,rep:s.c.rep,od:a.dnpOD/10-t.dnpOD,oe:a.dnpOE/10-t.dnpOE,dp:a.dp/10-t.dp,c:s.c,conf:a.confianca})}
  const w=(q:any,e:string)=>Math.max(...q[e].map((p:any)=>p.x))-Math.min(...q[e].map((p:any)=>p.x));const D=(x:any)=>(x.v.pupOD.z+x.v.pupOE.z)/2;
  px.push({c:s.c,ri:mean(us.map((x:any)=>(w(x.q.rosto,'irisOD')+w(x.q.rosto,'irisOE'))/2/(s.c.f*s.c.hvid/D(x))))-1,g:mean(us.map((x:any)=>x.q.rosto.pose.guinada-x.v.gui)),a:mean(us.map((x:any)=>x.q.rosto.pose.arfagem-x.v.arf)),

@@ -1,5 +1,7 @@
 import type { Parametros } from './parametros';
-import type { MedidaQuadro, MetodoEscala, Ponto2D, Ponto3D, QuadroBruto } from './tipos';
+import { linhaMediaDoNariz, profundidadeDoOlho } from './superficie';
+import type { Intrinsecos, MedidaQuadro, MetodoEscala, Ponto2D, Ponto3D, QuadroBruto } from './tipos';
+import { escalar, produtoEscalar, subtrair } from './vetores';
 
 /**
  * Distância da câmera ao plano das pupilas, em mm, pelo método de escala pedido.
@@ -17,6 +19,11 @@ export function estimarDistancia(
     const diametroPx = (diametroHorizontal(rosto.irisOD) + diametroHorizontal(rosto.irisOE)) / 2;
     if (!(diametroPx > 0)) return null;
     return (intrinsecos.fx * parametros.diametroIrisMm) / diametroPx;
+  }
+
+  if (metodo === 'mapa') {
+    const olhos = olhosNoMapa(quadro, parametros);
+    return olhos && (olhos.od.z + olhos.oe.z) / 2 - parametros.pupilaAoCentroRotacaoMm;
   }
 
   if (!profundidade) return null;
@@ -50,14 +57,10 @@ export function medirQuadro(
     );
   }
 
-  // Direção da reta que sai da câmera e passa pelo pixel, com z = 1.
-  const reta = (p: Ponto2D): Ponto3D => ({
-    x: (p.x - intrinsecos.cx) / intrinsecos.fx,
-    y: (p.y - intrinsecos.cy) / intrinsecos.fy,
-    z: 1,
-  });
-  const retaOD = reta(rosto.pupilaOD);
-  const retaOE = reta(rosto.pupilaOE);
+  if (metodo === 'mapa') return medirPeloMapa(quadro, parametros);
+
+  const retaOD = reta(rosto.pupilaOD, intrinsecos);
+  const retaOE = reta(rosto.pupilaOE, intrinsecos);
 
   // Para onde o rosto aponta. Com a cabeça virada, um olho fica mais longe da
   // câmera que o outro: a linha dos olhos é perpendicular à frente do rosto.
@@ -83,7 +86,7 @@ export function medirQuadro(
   const modulo = Math.hypot(frenteX, frenteY, 1);
   const frente = { x: frenteX / modulo, y: frenteY / modulo, z: -1 / modulo };
   const aFrente = parametros.ponteAFrenteDasPupilasMm + parametros.pupilaAoCentroRotacaoMm;
-  const retaPonte = reta(rosto.ponte);
+  const retaPonte = reta(rosto.ponte, intrinsecos);
   const ponte = escalar(retaPonte, (produtoEscalar(od, frente) + aFrente) / produtoEscalar(retaPonte, frente));
 
   const dnpOD = produtoEscalar(subtrair(ponte, od), linha);
@@ -92,10 +95,45 @@ export function medirQuadro(
   return { dnpOD, dnpOE, dp, distancia };
 }
 
+/**
+ * Mede pelo mapa de profundidade. Cada olho tem a própria distância, então a
+ * cabeça virada já aparece na posição 3D dos olhos, sem depender do ângulo que o
+ * ARKit informa; e o nariz é medido onde os óculos se apoiam.
+ */
+function medirPeloMapa(quadro: QuadroBruto, parametros: Parametros): MedidaQuadro | null {
+  const { rosto, mapa } = quadro;
+  const olhos = olhosNoMapa(quadro, parametros);
+  if (!rosto || !mapa || !olhos) return null;
+  const { od, oe } = olhos;
+  const dnpOD = linhaMediaDoNariz(mapa, od, oe, rosto.pose);
+  if (dnpOD === null) return null;
+
+  const dp = Math.hypot(oe.x - od.x, oe.y - od.y, oe.z - od.z);
+  const distancia = (od.z + oe.z) / 2 - parametros.pupilaAoCentroRotacaoMm;
+  return { dnpOD, dnpOE: dp - dnpOD, dp, distancia };
+}
+
+/** Centros de rotação dos dois olhos no sistema da câmera. */
+function olhosNoMapa({ rosto, mapa, intrinsecos }: QuadroBruto, parametros: Parametros) {
+  if (!rosto || !mapa) return null;
+  const localizar = (pupila: Ponto2D) => {
+    const direcao = reta(pupila, intrinsecos);
+    const z = profundidadeDoOlho(mapa, direcao, rosto.pose, parametros);
+    return z === null ? null : escalar(direcao, z);
+  };
+  const od = localizar(rosto.pupilaOD);
+  const oe = localizar(rosto.pupilaOE);
+  return od && oe ? { od, oe } : null;
+}
+
+/** Direção da reta que sai da câmera e passa pelo pixel, com z = 1. */
+const reta = (p: Ponto2D, k: Intrinsecos): Ponto3D => ({
+  x: (p.x - k.cx) / k.fx,
+  y: (p.y - k.cy) / k.fy,
+  z: 1,
+});
+
 const radianos = (graus: number) => (graus * Math.PI) / 180;
-const escalar = (p: Ponto3D, k: number): Ponto3D => ({ x: p.x * k, y: p.y * k, z: p.z * k });
-const subtrair = (a: Ponto3D, b: Ponto3D): Ponto3D => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
-const produtoEscalar = (a: Ponto3D, b: Ponto3D) => a.x * b.x + a.y * b.y + a.z * b.z;
 
 /**
  * Diâmetro da íris em pixels, pelo par de pontos opostos mais próximo da

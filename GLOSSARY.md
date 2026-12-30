@@ -74,7 +74,14 @@ Distância vertical da pupila à borda inferior da lente na armação escolhida;
 _Evitar_: altura de montagem
 
 **Método de escala**:
-A referência usada para converter a imagem em milímetros: íris, sensor de profundidade ou cartão.
+A referência usada para converter a imagem em milímetros: íris, olhos estimados pelo ARKit, mapa de profundidade ou cartão.
+
+**Mapa de profundidade**:
+A distância de cada ponto do rosto à câmera, medida pelo sensor TrueDepth do iPhone.
+_Evitar_: imagem de profundidade, nuvem de pontos
+
+**Limbo**:
+A borda entre a íris e a parte branca do olho. O centro dela é usado como posição da pupila.
 
 **Confiança da medição**:
 Indicação de quão confiável é uma medição, usada para aceitar, repetir ou sugerir um caminho alternativo.

@@ -35,7 +35,7 @@ export default function TelaMedir() {
   }
 
   function aoConcluir(r: ResultadoSessao) {
-    const medido = r.profundidade ?? r.iris ?? null;
+    const medido = r.mapa ?? r.profundidade ?? r.iris ?? null;
     setResultado(medido);
     setDnpOD(medido ? textoMm(medido.dnpOD) : '');
     setDnpOE(medido ? textoMm(medido.dnpOE) : '');

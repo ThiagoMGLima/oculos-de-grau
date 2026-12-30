@@ -48,14 +48,14 @@ describe('agregar', () => {
   });
 
   it('quadros idênticos não são descartados', () => {
-    const r = agregar(medidas(30, { dnpOD: 31, dnpOE: 32 }, 0), 'iris', PARAMETROS_PADRAO)!;
+    const r = agregar(medidas(30, { dnpOD: 31, dnpOE: 32 }, 0), 'mapa', PARAMETROS_PADRAO)!;
     expect(r.quadrosDescartados).toBe(0);
     expect(r.confianca).toBe('alta');
   });
 
   it('confiança cai com a dispersão', () => {
     const conf = (amplitude: number) =>
-      agregar(medidas(30, { dnpOD: 31, dnpOE: 32 }, amplitude), 'iris', PARAMETROS_PADRAO)!
+      agregar(medidas(30, { dnpOD: 31, dnpOE: 32 }, amplitude), 'mapa', PARAMETROS_PADRAO)!
         .confianca;
     expect(conf(0.2)).toBe('alta');
     expect(conf(0.5)).toBe('media');
@@ -65,6 +65,28 @@ describe('agregar', () => {
   it('confiança baixa quando muitos quadros são descartados', () => {
     const quadros = medidas(30, { dnpOD: 31, dnpOE: 32 }, 0.1);
     for (let i = 0; i < 10; i++) quadros[i] = { dnpOD: 40, dnpOE: 32, dp: 72, distancia: 400 };
-    expect(agregar(quadros, 'iris', PARAMETROS_PADRAO)!.confianca).toBe('baixa');
+    expect(agregar(quadros, 'mapa', PARAMETROS_PADRAO)!.confianca).toBe('baixa');
+  });
+
+  it('a escala pela íris nunca passa de confiança média', () => {
+    expect(agregar(medidas(30, { dnpOD: 31, dnpOE: 32 }, 0), 'iris', PARAMETROS_PADRAO)!.confianca).toBe('media');
+  });
+
+  it('confiança baixa sem a borda da íris ou com poucos quadros', () => {
+    const quadros = medidas(30, { dnpOD: 31, dnpOE: 32 }, 0);
+    expect(agregar(quadros, 'mapa', PARAMETROS_PADRAO, true)!.confianca).toBe('baixa');
+    expect(agregar(quadros.slice(0, 5), 'mapa', PARAMETROS_PADRAO)!.confianca).toBe('baixa');
+  });
+
+  it('íris de tamanho impossível denuncia escala errada', () => {
+    const com = (diametroIris: number) =>
+      agregar(
+        medidas(30, { dnpOD: 31, dnpOE: 32 }, 0).map((m) => ({ ...m, diametroIris })),
+        'mapa',
+        PARAMETROS_PADRAO,
+      )!;
+    expect(com(11.8)).toMatchObject({ confianca: 'alta', diametroIrisMm: 11.8 });
+    expect(com(10).confianca).toBe('baixa');
+    expect(com(13.5).confianca).toBe('baixa');
   });
 });

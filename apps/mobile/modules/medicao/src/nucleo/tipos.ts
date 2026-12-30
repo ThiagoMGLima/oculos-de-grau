@@ -43,6 +43,39 @@ export type RostoBruto = {
   aberturaOE: number;
 };
 
+/**
+ * Pedaço da imagem em volta de um olho, em tons de cinza (0 a 255), linha a
+ * linha, na resolução original da câmera. Só existe na memória durante a medição.
+ */
+export type RecorteOlho = {
+  /** Posição do primeiro pixel do recorte na imagem inteira. */
+  x: number;
+  y: number;
+  largura: number;
+  altura: number;
+  pixels: ArrayLike<number>;
+};
+
+/**
+ * Pedaço do mapa de profundidade do TrueDepth que cobre os olhos e o nariz, em
+ * pé e sem espelho como a imagem, no mesmo sistema de câmera.
+ */
+export type MapaProfundidade = {
+  /** Intrínsecos do mapa inteiro (640×480 no iPhone), em pixels do mapa. */
+  intrinsecos: Intrinsecos;
+  /** Posição do primeiro ponto do recorte no mapa inteiro. */
+  x: number;
+  y: number;
+  largura: number;
+  altura: number;
+  /** Distância ao plano da câmera em mm, linha a linha; 0 ou NaN = sem leitura. */
+  mm: ArrayLike<number>;
+  /** O sensor garante a distância em valor absoluto, e não só relativa (AVDepthData.Accuracy). */
+  absoluta?: boolean;
+  /** Distância focal do mapa convertida para a resolução da imagem; deve bater com a da imagem. */
+  fxNaImagem?: number;
+};
+
 /** Centros dos globos oculares em mm, no sistema da câmera (ARKit). */
 export type ProfundidadeBruta = { olhoOD: Ponto3D; olhoOE: Ponto3D };
 
@@ -58,9 +91,17 @@ export type QuadroBruto = {
   rosto: RostoBruto | null;
   /** Só em iPhones com Face ID (ARKit). */
   profundidade?: ProfundidadeBruta;
+  /** Imagem dos olhos na resolução da câmera, para achar a borda da íris com precisão. */
+  recortes?: { od: RecorteOlho; oe: RecorteOlho };
+  /** Só em iPhones com Face ID, e só nos quadros em que o sensor de profundidade também leu. */
+  mapa?: MapaProfundidade;
 };
 
-export type MetodoEscala = 'iris' | 'profundidade';
+/**
+ * 'profundidade' usa os olhos que o ARKit estima; 'mapa' usa o mapa de
+ * profundidade do sensor direto. O teste de precisão compara os dois.
+ */
+export type MetodoEscala = 'iris' | 'profundidade' | 'mapa';
 
 /** Medidas de um quadro, em mm (ponto flutuante), já convertidas para visão de longe. */
 export type MedidaQuadro = {
@@ -69,6 +110,8 @@ export type MedidaQuadro = {
   dp: number;
   /** Distância estimada da câmera ao plano das pupilas, em mm. */
   distancia: number;
+  /** Diâmetro da íris em mm, quando a escala não vem dela e a borda foi achada. */
+  diametroIris?: number;
 };
 
 export type Confianca = 'alta' | 'media' | 'baixa';
@@ -85,6 +128,11 @@ export type ResultadoMetodo = {
   confianca: Confianca;
   /** Desvio robusto da DP entre quadros, em mm. */
   dispersaoDp: number;
+  /**
+   * Diâmetro da íris medido, em mm. Em adultos fica perto de 11,8: serve para
+   * conferir a escala sem depender de outra referência.
+   */
+  diametroIrisMm?: number;
   quadrosUsados: number;
   quadrosDescartados: number;
 };
