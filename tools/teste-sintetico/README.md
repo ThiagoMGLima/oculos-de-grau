@@ -28,6 +28,24 @@ node dados/limbo.cjs dados/iphone.jsonl          # ajuste da borda da íris cont
 node dados/tecnicas.cjs dados/iphone.jsonl 480 2 # métodos comparados; o último número é o σ da escala do mapa, em mm a 40 cm
 ```
 
+Rodada grande, com pessoas que não serviram para ajustar nenhuma constante (de 240 em diante) e com defeitos do aparelho:
+
+```bash
+PESSOAS=1240 ICT_FACEKIT=/caminho/ict-facekit ./preparar.sh
+
+# plano, saída, semente, quantas pessoas, a partir de qual
+for b in 0 1 2 3; do node src/plano.cjs iphone dados/n$b.json $((100+b)) 250 $((240+250*b)); done
+node src/plano.cjs estresse dados/estresse.json 8 500 240  # pouca luz, desfoque e olho mais fechado
+node src/plano.cjs lado dados/lado.json 21 60 300          # rosto de um lado ao outro da imagem
+for x in n0 n1 n2 n3 estresse lado; do GPU=1 node src/rodar.cjs dados/$x.json dados/$x.jsonl 5 16; done
+
+node dados/cenarios.cjs medir dados/n0.jsonl dados/n0-base.json 0  # um bloco e um cenário (número na lista CENARIOS); dá para rodar vários em paralelo
+node dados/cenarios.cjs resumo dados/n?-*.json
+node dados/cenarios.cjs alinhamento dados/lado.jsonl               # a conferência "Conferir aparelho" do protótipo
+```
+
+`GPU=1` usa a placa de vídeo (500 sessões em ~90 s) no Linux. Sem ela, a renderização é por software e muito mais lenta. Cada bloco de 500 sessões ocupa ~280 MB.
+
 Se o `playwright` não estiver instalado globalmente, use `NODE_PATH=dados/npm/node_modules` e rode antes `dados/npm/node_modules/.bin/playwright install chromium`.
 
 Depois de mudar a geometria, rode `preparar.sh` e a análise de novo: os `.jsonl` guardam os quadros brutos, então não é preciso renderizar outra vez. Para usar outros landmarks (por exemplo, na ponte do nariz), é preciso salvá-los em `src/pagina.ts` e renderizar. O plano tem semente fixa; o tremor e o ruído de cada quadro, não.
@@ -43,6 +61,40 @@ Depois de mudar a geometria, rode `preparar.sh` e a análise de novo: os `.jsonl
 - Pupila no centro da íris e olhar exato na câmera: a diferença entre eixo visual e pupilar (ângulo kappa) não existe aqui.
 
 ## Resultados de 30/12/2026
+
+### Rodada grande: 1.000 pessoas novas e defeitos do aparelho
+
+Sessão completa do app, com 2 tentativas por pessoa. Nenhuma destas pessoas serviu para ajustar constantes. O aparelho é tratado como já conferido; sem isso, os números são os mesmos e a confiança para em média.
+
+Das 2.000 tentativas, 723 têm a cabeça inclinada demais (o app pediria para endireitar). Das outras 1.277, 1.044 foram aceitas (82%; 75% com íris clara, 85% com escura) e 233 saíram com confiança baixa.
+
+| Situação | n | DP viés ± σ | DP a ±1 mm | Pior DP | DNP a ±0,5 mm | DNP a ±0,75 mm | DNP a ±1 mm |
+|---|---|---|---|---|---|---|---|
+| **Aceitas** | 1.044 | 0,08 ± 0,43 | 98% [96–98] | 1,5 | 77% [74–80] | 92% [90–94] | 98% [97–99] |
+| Recusadas (confiança baixa) | 233 | 0,69 ± 1,36 | 66% | 8,4 | 44% | 60% | 68% |
+| Pouca luz, desfoque e olho mais fechado, aceitas | 58 de 296 | 0,17 ± 0,43 | 97% [88–99] | 1,3 | 72% [59–82] | 91% | 97% |
+| Só pela íris (sempre confiança baixa) | 1.277 | | 25% | | | | |
+
+Entre colchetes, o intervalo de 95%, contando pessoas e não tentativas. Repetir a medida na mesma pessoa varia a DP em 0,46 mm (σ); o erro médio é de 0,35 mm na DP e 0,33 mm na DNP.
+
+**O que derruba a precisão sem o app perceber** (1.000 tentativas por linha; os outros erros continuam presentes):
+
+| Defeito | Aceitas | DP a ±1 mm | DNP a ±0,5 mm | DNP a ±0,75 mm | Quem pega |
+|---|---|---|---|---|---|
+| Nenhum | | 98% | 77% | 92% | |
+| Escala do mapa 5% errada | 456 a 501 | 0% | 1% | 4–5% | gabarito |
+| Distância focal de fábrica +1,7% | 514 | 49% | 49% | 73% | gabarito |
+| Distância focal de fábrica +2,8% | 499 | 8% | 22% | 43% | gabarito |
+| Escala do mapa com σ de 4 mm em vez de 2 | 520 | 85% | 70% | 86% | gabarito, em parte |
+| Mapa 5% mais aberto que a imagem | 521 | 98% | 60% | 79% | "Conferir aparelho" |
+| O mesmo, com o rosto a mais de 10 mm do centro | 134 | 99% | 34% | 56% | "Conferir aparelho" |
+| Pálpebra de cada olho variando 1 mm a mais (σ) | 520 | 96% | 52% | 73% | calibração com pessoas |
+| Focal do mapa diferente da focal da imagem | 0 | | | | o próprio app |
+| Mapa com distância só relativa | 0 | | | | o próprio app |
+
+- **"Conferir aparelho"**, em 60 pessoas: com o mapa alinhado, 60 de 60 deram "alinhado"; com o mapa 5% mais aberto, 0 de 60. Com 3%, ainda acusa 53 de 60. Com 1%, passa em 58 de 60: não serve para erro pequeno.
+- **Guinada:** limitar a 3° ou 1,5° em vez de 5° não muda a precisão (DNP a ±0,5 mm em 77%, 77% e 78%), nem se o ARKit ler a guinada 30% menor.
+- **Distância:** sem diferença entre 32 e 48 cm.
 
 ### Plano `pop`: MediaPipe sozinho
 
@@ -88,10 +140,12 @@ A sessão completa inclui as checagens de pose e só conta confiança alta ou m�
 - **Escala do mapa:** é o que mais pesa. Com σ de 0, 2 e 4 mm, a DP a ±1 mm fica em 99%, 98% e 88%.
 - **Guinada:** o método do mapa não muda entre −9° e 9° (diferença média até 0,13 mm).
 
-**O que pode estar otimista:** os 3 mm da pálpebra foram tirados destes mesmos rostos, o erro da pose e dos olhos do ARKit é suposto, e cílios e pálpebras são simplificados.
+**O que pode estar otimista:** os 3 mm da pálpebra foram tirados destes mesmos 240 rostos (na rodada grande, com rostos novos, o resultado se manteve, mas eles vêm do mesmo modelo 3D), o erro da pose e dos olhos do ARKit é suposto, e cílios e pálpebras são simplificados.
 
 ## Próximos passos
 
-1. Rodar o app num iPhone com Face ID e comparar os intrínsecos do mapa com os da imagem (tela "Conferir quadro" do protótipo).
-2. Medir o erro real do ARKit e do mapa e trocar os valores supostos.
-3. No piloto com pupilômetro, calibrar a distância da pálpebra à pupila e o desvio médio da DP e da DNP.
+O protocolo está em `docs/arquitetura.md`.
+
+1. Conferir cada modelo de iPhone: "Conferir aparelho" e gabarito.
+2. Medir o erro real do ARKit e do mapa e trocar os valores supostos aqui.
+3. Calibrar com pessoas a distância da pálpebra à pupila e o desvio médio da DP e da DNP, e validar em outras.

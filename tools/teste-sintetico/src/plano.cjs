@@ -8,6 +8,13 @@ exports.iphone=()=>({...exports.cena({f:U(1000,1340),dist:U(340,460)}),l:1080,a:
 if(require.main===module){const [,,tipo,arq]=process.argv;const P=[];let k=0;
  if(tipo==='demo')for(let i=0;i<8;i++)P.push({k:k++,...exports.pessoa(i*3),...exports.cena()});
  if(tipo==='pop')for(let i=0;i<240;i++){const p=exports.pessoa(i);for(let r=0;r<2;r++)P.push({k:k++,rep:r,...p,...exports.cena()})}
- if(tipo==='iphone')for(let i=0;i<240;i++){const p={...exports.pessoa(i),rcor:11.7+cl(G(),2.5)*1.5};for(let r=0;r<2;r++)P.push({k:k++,rep:r,...p,...exports.iphone()})}
+ // Pessoas de [início] a [início + n): com 240 em diante, são rostos que não serviram para ajustar nenhuma constante.
+ const ids=n=>Array.from({length:+process.argv[5]||n},(_,i)=>(+process.argv[6]||0)+i),doIphone=i=>({...exports.pessoa(i),rcor:11.7+cl(G(),2.5)*1.5});
+ if(tipo==='iphone')for(const i of ids(240)){const p=doIphone(i);for(let r=0;r<2;r++)P.push({k:k++,rep:r,...p,...exports.iphone()})}
+ // Condições ruins: pálpebra bem mais fechada, luz lateral forte ou fraca, mais desfoque e ruído.
+ if(tipo==='estresse')for(const i of ids(240))P.push({k:k++,...doIphone(i),...exports.iphone(),fecho:U(.3,.6),luz:[E([-1,1])*U(.8,1.5),U(-.1,.6),U(.1,.6)],key:U(.5,1.1),amb:U(.1,.25),blur:U(1,2.2),ruido:U(.12,.3)});
+ // Rosto de um lado ao outro da imagem, para conferir se o mapa e a imagem estão alinhados. Cada pessoa vira a cabeça para
+ // acompanhar o celular um tanto diferente: de nada (0) até o ângulo todo (1).
+ if(tipo==='lado')for(const i of ids(24)){const p=doIphone(i),segue=U(0,1);for(const dx of [-60,-40,-20,0,20,40,60])P.push({k:k++,...p,...exports.iphone(),fecho:0,dist:U(370,430),dx,gui:-segue*Math.atan2(dx,400)*180/Math.PI+G(),arf:G()*2,rol:G()})}
  if(tipo==='gui')for(let i=1;i<=24;i++){const p=exports.pessoa(i);for(const g of [-8,-6,-4,-2,0,2,4,6,8])P.push({k:k++,...p,hvid:11.7,...exports.cena({gui:g,arf:0,rol:0,dist:400})})}
  fs.writeFileSync(arq,JSON.stringify(P));console.log(P.length)}
