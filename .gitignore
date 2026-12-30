@@ -26,3 +26,6 @@ tools/teste-precisao/dados/
 **/android/.gradle/
 .gradle/
 .kotlin/
+
+# Saída do modelo financeiro (gerada por docs/financeiro/modelo.py)
+docs/financeiro/resultados.json
