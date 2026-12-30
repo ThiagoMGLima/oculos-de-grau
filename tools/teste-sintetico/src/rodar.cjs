@@ -1,0 +1,9 @@
+const {chromium}=require('playwright');const http=require('http'),fs=require('fs'),path=require('path');
+const [,,plano,saida,NW='4',nf='22',fotos='']=process.argv;const S=path.join(__dirname,'..'),A=path.join(S,'..','..');
+const srv=http.createServer((q,r)=>{let u=q.url.split('?')[0];let f=u==='/'?null:u.startsWith('/mp/')?(u.endsWith('.task')?A+'/apps/mobile/modules/medicao/ios/recursos/face_landmarker.task':A+'/node_modules/@mediapipe/tasks-vision/'+u.slice(4)):S+'/dados/www'+u;
+ const t={'.js':'text/javascript','.mjs':'text/javascript','.wasm':'application/wasm','.json':'application/json'}[path.extname(u)]||'application/octet-stream';
+ if(!f){r.setHeader('content-type','text/html');return r.end('<body><script type=module src=/page.js></script>')} if(!fs.existsSync(f)){r.statusCode=404;return r.end()} r.setHeader('content-type',t);fs.createReadStream(f).pipe(r)}).listen(0,async()=>{
+ const url='http://localhost:'+srv.address().port;const P=JSON.parse(fs.readFileSync(plano));let i=0;const o=fs.createWriteStream(saida);const t0=Date.now();
+ await Promise.all([...Array(+NW)].map(async()=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await b.newPage();p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>{if(m.type()==='error'&&!/INFO|W0|I0/.test(m.text()))console.log('C',m.text().slice(0,300))});await p.goto(url);await p.waitForFunction('window.pronto');await p.evaluate('init()');
+  while(i<P.length){const c=P[i++];const x=await p.evaluate(([c,n,f])=>window.sessao(c,n,f),[c,+nf,!!fotos]);if(fotos&&x.foto)fs.writeFileSync(`${fotos}/${c.k}.jpg`,Buffer.from(x.foto.split(',')[1],'base64'));o.write(JSON.stringify({c,r:x.res})+'\n')}
+  await b.close()}));o.end();console.log(P.length,'sessoes',((Date.now()-t0)/1000).toFixed(0)+'s');srv.close()});
