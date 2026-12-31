@@ -15,8 +15,8 @@ export default function TelaPedidos() {
       {pedidos.length === 0 && (
         <View style={{ gap: espaco.sm }}>
           <Titulo>Nenhum pedido ainda</Titulo>
-          <Paragrafo suave>Escolha uma armação na vitrine para começar.</Paragrafo>
-          <Botao titulo="Ver armações" onPress={() => router.replace('/')} />
+          <Paragrafo suave>Escolha uma ótica para começar.</Paragrafo>
+          <Botao titulo="Ver óticas" onPress={() => router.replace('/')} />
         </View>
       )}
       {pedidos.map((p) => (

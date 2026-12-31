@@ -14,7 +14,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { formatarPreco } from '../regras';
 import { cores, espaco, fonte, LARGURA_MAXIMA, raio } from '../tema';
+import type { Otica } from '../tipos';
 
 export function Tela({ children, rodape }: { children: ReactNode; rodape?: ReactNode }) {
   const insets = useSafeAreaInsets();
@@ -134,6 +136,19 @@ export function Etiqueta({ texto, tom = 'neutro' }: { texto: string; tom?: 'neut
   return (
     <View style={[estilos.etiqueta, { backgroundColor: fundo }]}>
       <Text style={[estilos.etiquetaTexto, { color: cor }]}>{texto}</Text>
+    </View>
+  );
+}
+
+/** Prazo, retirada e frete de uma ótica: o que o cliente compara antes de escolher. */
+export function EtiquetasOtica({ otica }: { otica: Otica }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco.sm }}>
+      <Etiqueta texto={`Produção em ~${otica.prazoBaseDias} dias úteis`} tom="primario" />
+      <Etiqueta texto="Retirada na loja" />
+      {otica.freteGratisAcimaDe !== null && (
+        <Etiqueta texto={`Frete grátis acima de ${formatarPreco(otica.freteGratisAcimaDe)}`} tom="sucesso" />
+      )}
     </View>
   );
 }

@@ -41,7 +41,7 @@ export default function TelaPagamento() {
       const id = concluirCompra(forma);
       setProcessando(false);
       if (!id) return;
-      // A compra acabou: o pedido abre com a vitrine por trás, não as etapas da compra.
+      // A compra acabou: o pedido abre com a lista de óticas por trás, não as etapas da compra.
       router.dismissAll();
       router.push({ pathname: '/pedidos/[id]', params: { id, novo: '1' } });
     }, 1500);

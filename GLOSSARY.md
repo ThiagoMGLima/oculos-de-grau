@@ -1,6 +1,6 @@
-# Marketplace de óculos de grau
+# EyeIA: marketplace de óculos de grau
 
-Marketplace onde óticas parceiras vendem óculos de grau e o cliente compra sem ir à ótica: envia a receita e mede o próprio rosto com a câmera do celular.
+EyeIA é o marketplace onde óticas parceiras vendem óculos de grau e o cliente compra sem ir à ótica: envia a receita e mede o próprio rosto com a câmera do celular.
 
 ## Participantes
 
@@ -130,6 +130,10 @@ Propriedade adicional da lente, como antirreflexo ou filtro de luz azul.
 
 **Oferta de lente**:
 Preço e prazo de produção que uma ótica parceira define para um nível de lente numa faixa de grau.
+
+**Vitrine**:
+As armações de uma única ótica parceira. O cliente escolhe primeiro a ótica e depois a armação, na vitrine dela.
+_Evitar_: catálogo geral, loja
 
 ## Pedido
 

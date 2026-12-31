@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { NIVEIS_LENTE, OTICAS } from './dados';
+import { ARMACOES, armacoesDaOtica, NIVEIS_LENTE, OTICAS } from './dados';
 import {
   calcularFrete,
   dnpValida,
   faixaDeGrau,
+  formatarData,
   formatarGrau,
   formatarMm,
   formatarPreco,
@@ -20,6 +21,17 @@ import {
 const olho = (esferico: number, cilindrico = 0) => ({ esferico, cilindrico, eixo: 0 });
 const [lumen, pontoFocal] = OTICAS;
 const [essencial, conforto] = NIVEIS_LENTE;
+
+describe('vitrine da ótica', () => {
+  it('cada ótica mostra só as próprias armações, e nenhuma armação fica de fora', () => {
+    const porOtica = OTICAS.map((o) => armacoesDaOtica(o.id));
+    porOtica.forEach((lista, i) => {
+      expect(lista.length).toBeGreaterThan(0);
+      expect(lista.every((a) => a.oticaId === OTICAS[i].id)).toBe(true);
+    });
+    expect(porOtica.flat()).toHaveLength(ARMACOES.length);
+  });
+});
 
 describe('graus', () => {
   it('formata com sinal e vírgula', () => {
@@ -52,6 +64,13 @@ describe('medidas', () => {
     expect(dnpValida(249)).toBe(false);
     expect(dnpValida(401)).toBe(false);
     expect(dnpValida(null)).toBe(false);
+  });
+});
+
+describe('datas', () => {
+  it('mostra o dia no fuso do aparelho, também perto da meia-noite', () => {
+    expect(formatarData(new Date(2026, 11, 30, 23, 3).toISOString())).toBe('30/12/2026');
+    expect(formatarData(new Date(2027, 0, 1, 0, 30).toISOString())).toBe('01/01/2027');
   });
 });
 

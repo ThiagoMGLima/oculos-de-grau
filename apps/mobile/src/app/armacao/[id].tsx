@@ -6,7 +6,7 @@ import { IlustracaoArmacao } from '@/demo/componentes/ilustracao-armacao';
 import {
   Botao,
   Cartao,
-  Etiqueta,
+  EtiquetasOtica,
   LinhaValor,
   Paragrafo,
   Rotulo,
@@ -30,7 +30,7 @@ export default function DetalheArmacao() {
     return (
       <Tela>
         <Titulo>Armação não encontrada</Titulo>
-        <Botao titulo="Voltar para a vitrine" onPress={() => router.replace('/')} />
+        <Botao titulo="Ver todas as óticas" onPress={() => router.replace('/')} />
       </Tela>
     );
   }
@@ -100,13 +100,7 @@ export default function DetalheArmacao() {
         <Text style={[base.subtitulo]}>{o.nome}</Text>
         <Text style={base.pequeno}>{o.endereco}</Text>
         <Separador />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco.sm }}>
-          <Etiqueta texto={`Produção em ~${o.prazoBaseDias} dias úteis`} tom="primario" />
-          <Etiqueta texto="Retirada na loja" />
-          {o.freteGratisAcimaDe !== null && (
-            <Etiqueta texto={`Frete grátis acima de ${formatarPreco(o.freteGratisAcimaDe)}`} tom="sucesso" />
-          )}
-        </View>
+        <EtiquetasOtica otica={o} />
       </Cartao>
     </Tela>
   );

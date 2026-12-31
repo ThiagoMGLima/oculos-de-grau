@@ -18,7 +18,7 @@ export default function TelaPedido() {
     return (
       <Tela>
         <Titulo>Pedido não encontrado</Titulo>
-        <Botao titulo="Ir para a vitrine" onPress={() => router.replace('/')} />
+        <Botao titulo="Ver todas as óticas" onPress={() => router.replace('/')} />
       </Tela>
     );
   }
@@ -40,7 +40,7 @@ export default function TelaPedido() {
               onPress={() => avancarPedido(pedido.id)}
             />
           )}
-          <Botao titulo="Voltar para a vitrine" variante="texto" onPress={() => (router.canDismiss() ? router.dismissAll() : router.replace('/'))} />
+          <Botao titulo="Voltar para as óticas" variante="texto" onPress={() => (router.canDismiss() ? router.dismissAll() : router.replace('/'))} />
         </>
       }
     >
