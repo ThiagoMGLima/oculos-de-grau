@@ -58,7 +58,7 @@ packages/db     → esquema Drizzle e migrations
 - **Receita**: valores por olho (esférico, cilíndrico, eixo, adição); eixo obrigatório quando há cilíndrico; transposição de cilíndrico positivo para negativo; validade de 12 meses.
 - **Medidas**: DNP de OD e OE para longe; DP de perto calculada pela fórmula de convergência com distância de leitura de 40 cm; sem altura pupilar no MVP (ADR 0002).
 - **Cardápio e preço**: nível de lente × faixa de grau → oferta de lente da ótica (preço e prazo). Se a receita cai numa faixa que a ótica não atende, a opção não aparece.
-- **Catálogo**: armação → variantes (cor, fotos, estoque); medidas da armação ficam na armação.
+- **Catálogo**: armação → variantes (cor, fotos, estoque); medidas da armação ficam na armação. Cada armação é de uma ótica: o cliente escolhe primeiro a ótica e depois a armação, na vitrine dela (decisão do cliente do projeto, 30/12/2026).
 - **Pedido**: uma única ótica; cópia fixa de receita, medidas e produto (ADR 0008); refação é um novo pedido vinculado (ADR 0009).
 
 ### Máquina de estados do pedido
@@ -202,7 +202,7 @@ O critério deve sair do erro aceitável nas lentes, e não do que o app alcanç
 | 0 | Protótipo de medição com o módulo nativo definitivo + teste de precisão | Aprovado no critério → segue; reprovado → repensar |
 | 1 | Monorepo, `packages/domain` com TDD, banco, API base com login | Domínio testado |
 | 2 | Painel web: cadastro de ótica e catálogo, pedidos | Óticas cadastrando o catálogo |
-| 3 | App do cliente: vitrine, receita com IA, medição, checkout | Fluxo de compra completo |
+| 3 | App do cliente: lista de óticas, vitrine da ótica, receita com IA, medição, checkout | Fluxo de compra completo |
 | 4 | Pagamento com divisão, frete, notificações, repasse | Operação ponta a ponta |
 | 5 | Staging com as óticas, ajustes, piloto em São Paulo | Piloto no ar |
 

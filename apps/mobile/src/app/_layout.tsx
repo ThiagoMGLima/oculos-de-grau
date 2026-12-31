@@ -19,7 +19,8 @@ export default function Layout() {
             contentStyle: { backgroundColor: cores.fundo },
           }}
         >
-          <Stack.Screen name="index" options={{ title: 'Óculos de grau' }} />
+          <Stack.Screen name="index" options={{ title: 'EyeIA' }} />
+          <Stack.Screen name="otica/[id]" options={{ title: '' }} />
           <Stack.Screen name="armacao/[id]" options={{ title: '' }} />
           <Stack.Screen name="compra/receita" options={{ title: 'Sua receita' }} />
           <Stack.Screen name="compra/lentes" options={{ title: 'Lentes' }} />

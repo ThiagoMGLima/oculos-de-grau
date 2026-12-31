@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { NIVEIS_LENTE, OTICAS } from './dados';
+import { ARMACOES, armacoesDaOtica, NIVEIS_LENTE, OTICAS } from './dados';
 import {
   calcularFrete,
   dnpValida,
@@ -20,6 +20,17 @@ import {
 const olho = (esferico: number, cilindrico = 0) => ({ esferico, cilindrico, eixo: 0 });
 const [lumen, pontoFocal] = OTICAS;
 const [essencial, conforto] = NIVEIS_LENTE;
+
+describe('vitrine da ótica', () => {
+  it('cada ótica mostra só as próprias armações, e nenhuma armação fica de fora', () => {
+    const porOtica = OTICAS.map((o) => armacoesDaOtica(o.id));
+    porOtica.forEach((lista, i) => {
+      expect(lista.length).toBeGreaterThan(0);
+      expect(lista.every((a) => a.oticaId === OTICAS[i].id)).toBe(true);
+    });
+    expect(porOtica.flat()).toHaveLength(ARMACOES.length);
+  });
+});
 
 describe('graus', () => {
   it('formata com sinal e vírgula', () => {

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Óculos (protótipo)",
+    "name": "EyeIA",
     "slug": "oculos",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -27,7 +27,7 @@
       "favicon": "./assets/favicon.png",
       "output": "single",
       "bundler": "metro",
-      "name": "Óculos de grau (demo)"
+      "name": "EyeIA (demo)"
     },
     "plugins": [
       "expo-router"

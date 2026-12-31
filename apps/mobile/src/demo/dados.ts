@@ -171,5 +171,6 @@ export const NIVEIS_LENTE: NivelLente[] = [
 ];
 
 export const otica = (id: string) => OTICAS.find((o) => o.id === id)!;
+export const armacoesDaOtica = (oticaId: string) => ARMACOES.filter((a) => a.oticaId === oticaId);
 export const armacao = (id: string) => ARMACOES.find((a) => a.id === id);
 export const nivelLente = (id: string) => NIVEIS_LENTE.find((n) => n.id === id);
