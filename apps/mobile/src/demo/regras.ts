@@ -38,9 +38,9 @@ export function lerMm(texto: string): number | null {
   return Math.round(Number(limpo) * 10);
 }
 
+/** Dia de um instante, no fuso do aparelho. O texto ISO está em UTC: à noite, no Brasil, já é o dia seguinte. */
 export function formatarData(iso: string): string {
-  const [ano, mes, dia] = iso.slice(0, 10).split('-');
-  return `${dia}/${mes}/${ano}`;
+  return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
 // ---------- Receita ----------

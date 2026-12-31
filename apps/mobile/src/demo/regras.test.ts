@@ -5,6 +5,7 @@ import {
   calcularFrete,
   dnpValida,
   faixaDeGrau,
+  formatarData,
   formatarGrau,
   formatarMm,
   formatarPreco,
@@ -63,6 +64,13 @@ describe('medidas', () => {
     expect(dnpValida(249)).toBe(false);
     expect(dnpValida(401)).toBe(false);
     expect(dnpValida(null)).toBe(false);
+  });
+});
+
+describe('datas', () => {
+  it('mostra o dia no fuso do aparelho, também perto da meia-noite', () => {
+    expect(formatarData(new Date(2026, 11, 30, 23, 3).toISOString())).toBe('30/12/2026');
+    expect(formatarData(new Date(2027, 0, 1, 0, 30).toISOString())).toBe('01/01/2027');
   });
 });
 
