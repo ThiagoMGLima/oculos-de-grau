@@ -7,7 +7,7 @@
  * íris ela se cancela (só influi na checagem de distância e na pequena correção
  * de convergência).
  */
-import type { Intrinsecos, Ponto2D, Pose, QuadroBruto, RostoBruto } from '../nucleo/tipos';
+import type { Intrinsecos, Ponto2D, Pose, QuadroBruto, RecorteOlho, RostoBruto } from '../nucleo/tipos';
 
 export type PontoNormalizado = { x: number; y: number };
 
@@ -52,9 +52,39 @@ export function calcularPose(
   const frente = { x: r(0, 2), y: r(1, 2), z: r(2, 2) };
   return {
     guinada: graus(Math.atan2(frente.x, frente.z)),
-    arfagem: graus(Math.atan2(frente.y, frente.z)),
+    // O MediaPipe usa y para cima; no contrato, arfagem positiva é para baixo.
+    arfagem: graus(Math.atan2(-frente.y, frente.z)),
     rolagem,
   };
+}
+
+export type Regiao = Pick<RecorteOlho, 'x' | 'y' | 'largura' | 'altura'>;
+
+/**
+ * Pedaço da imagem a recortar em volta de cada olho: a abertura das pálpebras
+ * com folga, em proporção à distância entre as pupilas. O Swift usa a mesma conta.
+ */
+export function regioesDosOlhos(rosto: RostoBruto, largura: number, altura: number): { od: Regiao; oe: Regiao } {
+  const { pupilaOD: od, pupilaOE: oe } = rosto;
+  const distancia = Math.hypot(oe.x - od.x, oe.y - od.y);
+  const l = Math.min(largura, Math.round(distancia * 0.44));
+  const a = Math.min(altura, Math.round(distancia * 0.26));
+  const regiao = (olho: Ponto2D): Regiao => ({
+    x: Math.max(0, Math.min(largura - l, Math.round(olho.x - l / 2))),
+    y: Math.max(0, Math.min(altura - a, Math.round(olho.y - a / 2))),
+    largura: l,
+    altura: a,
+  });
+  return { od: regiao(od), oe: regiao(oe) };
+}
+
+/** Luminância (Rec. 601, 0 a 255) de uma imagem RGBA. */
+export function emCinza(rgba: ArrayLike<number>): Uint8Array {
+  const cinza = new Uint8Array(rgba.length / 4);
+  for (let i = 0; i < cinza.length; i++) {
+    cinza[i] = Math.round(0.299 * rgba[4 * i] + 0.587 * rgba[4 * i + 1] + 0.114 * rgba[4 * i + 2]);
+  }
+  return cinza;
 }
 
 function blendshape(saida: SaidaFaceLandmarker, nome: string): number | undefined {

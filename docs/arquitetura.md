@@ -84,22 +84,85 @@ Cada transição registra ator (cliente, ótica, sistema, equipe) e momento num 
 
 1. Instruções: sem óculos, boa luz, celular na altura dos olhos a cerca de 40 cm.
 2. Checagens em tempo real: rosto de frente (inclinação < ~5°), olhos abertos, distância na faixa, iluminação. A captura só libera quando tudo passa.
-3. Captura de ~30 quadros válidos, descarte de outliers e uso da mediana.
-4. Resultado com confiança da medição. Confiança baixa → repetir ou caminho alternativo (medida informada ou medição numa ótica parceira).
+3. Captura de ~30 quadros válidos, descarte de outliers e uso da mediana. Em cada quadro, a guinada e a arfagem da cabeça são corrigidas na conta (sem isso, 1° de guinada desloca ~0,4 mm de uma DNP para a outra). As pupilas são refeitas na resolução da câmera, pela borda da íris; o quadro em que a borda não aparece bem, ou em que a íris sai com tamanho impossível, não conta ("Abra mais os olhos").
+4. Resultado com confiança da medição:
+   - **alta**: mapa de profundidade, num modelo de iPhone já conferido com gabarito;
+   - **média**: há medida do sensor, mas a escala daquele modelo ainda não foi conferida;
+   - **baixa**: só a íris, medida instável ou sensor com dados que não batem → repetir ou caminho alternativo (medida informada ou medição numa ótica parceira).
 5. Tela de conferência: o cliente pode alterar dentro de limites realistas. Uma diferença grande gera aviso, e o pedido chega marcado como medida alterada pelo cliente.
 
-Método de escala: ARKit (profundidade) nos iPhones com Face ID e MediaPipe nos demais. Íris, profundidade e cartão são comparados no teste de precisão (ADR 0003).
+Métodos de escala, todos calculados sobre os mesmos quadros e comparados no teste de precisão (ADR 0003 e 0014):
+
+| Método | Onde | De onde vem a escala | DNP medida a partir de |
+|---|---|---|---|
+| `mapa` (preferido) | iPhone com Face ID | mapa do TrueDepth, na pele das pálpebras | meio do nariz, na altura das plaquetas, lido no mapa |
+| `profundidade` | iPhone com Face ID | olhos estimados pelo ARKit | ponte do nariz do MediaPipe |
+| `iris` | todos | íris de 11,7 mm para todo mundo | ponte do nariz do MediaPipe |
+
+A escala pela íris sai sempre com confiança baixa: o tamanho real da íris varia ~4% entre pessoas (~2,7 mm na DP), e nenhum processamento de imagem corrige isso. Nos métodos com sensor, o diâmetro da íris medido serve de conferência da escala.
 
 ### Protocolo do teste de precisão (fase 0)
 
-- Pelo menos 30 pessoas, variando idade, formato de rosto e tom de pele.
-- Referência: pupilômetro da ótica ou medida do cliente do projeto.
-- Pelo menos 2 iPhones por pessoa, com os dois métodos de escala em cada (os iPhones com Face ID também rodam a escala pela íris, que é a dos iPhones sem Face ID). Se possível, incluir um iPhone SE.
-- 3 medições por pessoa em cada aparelho (repetibilidade) e, se possível, 2 leituras do pupilômetro (a referência é a média). Os valores medidos não aparecem para quem conduz o teste.
-- Antes do teste oficial, um piloto com 8–10 pessoas pelo navegador (`/teste` na versão web, só escala pela íris) para ensaiar o procedimento. O piloto não aprova nem reprova.
-- Métricas: erro médio absoluto, % dentro de ±1 mm na DP e ±0,5 mm por DNP, gráfico de Bland-Altman; resultados por método e por aparelho.
-- Critério de aprovação definido pelo cliente do projeto **antes** do teste.
+São quatro etapas, nesta ordem. Uma etapa só começa quando a anterior passa: um erro de escala do aparelho, por exemplo, estragaria a calibração inteira.
+
+**Etapa 1: conferir cada modelo de iPhone (sem participantes, ~15 min por modelo)**
+
+Um erro de escala ou de alinhamento se repete igual em todos os quadros. A medição parece ótima e sai errada, e nenhuma checagem do app percebe. Por isso cada modelo é conferido uma vez, e de novo depois de uma atualização grande do iOS.
+
+1. *Mapa alinhado com a imagem.* No protótipo, "Conferir aparelho": olhar para a lente e levar o celular de um lado ao outro. Fazer 3 vezes ("Recomeçar" entre elas). Passa se as 3 derem "Mapa alinhado" (desvio até 2%).
+2. *Escala com gabarito.* Imprimir `tools/teste-precisao/gabarito.pdf` (duas cruzes a 80 mm, com a ficha para anotar) em papel fosco e tamanho real, colar num cartão rígido e medir a distância com paquímetro. Encostar o cartão na testa, logo acima das sobrancelhas. Na mesma tela, tocar em "Foto do gabarito", ampliar a foto e tocar nas duas cruzes. Fazer 5 fotos a 35, 5 a 40 e 5 a 45 cm.
+   - Passa se o erro médio ficar até 0,5% (0,4 mm em 80 mm) em cada distância. Na DP, 0,5% são ~0,3 mm.
+   - Se o erro for parecido nas três distâncias, é de escala (distância focal). Se mudar com a distância, é do sensor.
+3. Se possível, repetir em outro aparelho do mesmo modelo: se os dois discordarem, conferir só por modelo não basta.
+4. Quem passa entra em `aparelhos-conferidos.ts`. Só nesses modelos a medição pode sair com confiança alta.
+
+**Etapa 2: ensaio (8–10 pessoas)**
+
+Pelo navegador (`/teste` na versão web), para ensaiar o procedimento e a ficha. Ele usa só a escala pela íris: não calibra, não aprova e não reprova nada do método do iPhone.
+
+**Etapa 3: calibração (~30 pessoas, no iPhone)**
+
+Acerta o que só pessoas podem dizer:
+
+- `palpebraAFrenteDaPupilaMm`, que hoje vem de rostos sintéticos;
+- o desvio médio da DP e de cada DNP contra o pupilômetro. É esperado que exista: o pupilômetro usa o reflexo na córnea, e a DP dele sai ~0,5 mm menor que entre os centros das pupilas (Wesemann, 2010); e a borda da íris não tem o mesmo centro que a pupila.
+
+Depois disso, os parâmetros ficam congelados.
+
+**Etapa 4: validação (~90 pessoas novas, para ter 80 válidas)**
+
+- Ninguém da calibração participa: medir nas mesmas pessoas em que se ajustou faz o resultado parecer melhor do que é.
+- Variar idade, formato de rosto, tom de pele, cor dos olhos e grau. Com 80 pessoas, a margem de um percentual perto de 90% é de ~7 pontos.
+- Pelo menos 2 modelos de iPhone por pessoa, todos aprovados na etapa 1. Todos os métodos de escala rodam em cada um. Se possível, incluir um iPhone SE.
+
+**Nas etapas 3 e 4**
+
+- Referência: pupilômetro da ótica, sempre o mesmo e aferido antes, com 3 leituras, tirando e recolocando o aparelho; a referência é a média. Com só uma, o erro do próprio pupilômetro conta contra o app.
+- 3 medições por pessoa em cada aparelho (repetibilidade), olhando para a lente, e não para a tela: olhar 15 mm para o lado passa ~0,4 mm de uma DNP para a outra.
+- Os valores medidos não aparecem para quem conduz o teste.
+- Anotar as tentativas recusadas e o motivo, e não só as aceitas.
 - Fotos guardadas só durante o teste, com consentimento.
+- Métricas: erro médio absoluto, % dentro da tolerância na DP e em cada DNP, gráfico de Bland-Altman; resultados por método e por aparelho.
+
+**Critério de aprovação**
+
+Definido pelo cliente do projeto **antes** da etapa 4. Sugestão para a conversa:
+
+| Medida | Exemplo atual | Sugestão |
+|---|---|---|
+| DP | ±1 mm em 90% | ±1 mm em 90% |
+| DNP | ±0,5 mm em 80% | ±0,75 mm em 80% e ±1 mm em 90% |
+
+O critério deve sair do erro aceitável nas lentes, e não do que o app alcança. Mas convém saber o que é alcançável: a tabela mostra a chance de aprovar com 80 pessoas e 3 leituras do pupilômetro, se o app for tão bom com pessoas quanto no teste sintético. O pupilômetro e o encaixe no nariz também erram, e isso entra na conta.
+
+| Critério | Resultado esperado | Chance de aprovar |
+|---|---|---|
+| DP ±1 mm em 90% | 94% | 93% |
+| DNP ±0,5 mm em 80% (exemplo atual) | 65% | ~0% |
+| DNP ±0,75 mm em 85% (pesquisa) | 83% | 39% |
+| DNP ±1 mm em 95% (pesquisa) | 93% | 31% |
+| DNP ±0,75 mm em 80% | 83% | 90% |
+| DNP ±1 mm em 90% | 93% | 96% |
 
 ## Segurança e LGPD
 

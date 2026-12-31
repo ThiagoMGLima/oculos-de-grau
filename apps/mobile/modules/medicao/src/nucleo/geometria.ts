@@ -1,5 +1,7 @@
 import type { Parametros } from './parametros';
-import type { MedidaQuadro, MetodoEscala, Ponto2D, QuadroBruto } from './tipos';
+import { linhaMediaDoNariz, profundidadeDoOlho } from './superficie';
+import type { Intrinsecos, MedidaQuadro, MetodoEscala, Ponto2D, Ponto3D, QuadroBruto } from './tipos';
+import { escalar, produtoEscalar, subtrair } from './vetores';
 
 /**
  * Distância da câmera ao plano das pupilas, em mm, pelo método de escala pedido.
@@ -19,6 +21,11 @@ export function estimarDistancia(
     return (intrinsecos.fx * parametros.diametroIrisMm) / diametroPx;
   }
 
+  if (metodo === 'mapa') {
+    const olhos = olhosNoMapa(quadro, parametros);
+    return olhos && (olhos.od.z + olhos.oe.z) / 2 - parametros.pupilaAoCentroRotacaoMm;
+  }
+
   if (!profundidade) return null;
   const centroDosOlhos = (profundidade.olhoOD.z + profundidade.olhoOE.z) / 2;
   return centroDosOlhos - parametros.centroOlhoAPupilaMm;
@@ -31,6 +38,9 @@ export function estimarDistancia(
  * entre a câmera e o centro de rotação do olho. Olhando para longe, a pupila fica
  * à frente do centro de rotação: por isso as DNPs de longe são as distâncias da
  * ponte do nariz aos centros de rotação, obtidos prolongando aquela reta.
+ *
+ * A cabeça quase nunca está exatamente de frente: a guinada e a arfagem do quadro
+ * são usadas para medir no referencial do rosto, não no da câmera.
  */
 export function medirQuadro(
   quadro: QuadroBruto,
@@ -47,30 +57,83 @@ export function medirQuadro(
     );
   }
 
-  // Pixel → mm num plano à profundidade z, com origem no eixo da câmera.
-  const emMm = (p: Ponto2D, z: number): Ponto2D => ({
-    x: ((p.x - intrinsecos.cx) * z) / intrinsecos.fx,
-    y: ((p.y - intrinsecos.cy) * z) / intrinsecos.fy,
-  });
+  if (metodo === 'mapa') return medirPeloMapa(quadro, parametros);
 
-  const fatorConvergencia = (distancia + parametros.pupilaAoCentroRotacaoMm) / distancia;
-  const centroRotacao = (pupila: Ponto2D): Ponto2D => {
-    const p = emMm(pupila, distancia);
-    return { x: p.x * fatorConvergencia, y: p.y * fatorConvergencia };
-  };
+  const retaOD = reta(rosto.pupilaOD, intrinsecos);
+  const retaOE = reta(rosto.pupilaOE, intrinsecos);
 
-  const od = centroRotacao(rosto.pupilaOD);
-  const oe = centroRotacao(rosto.pupilaOE);
-  const ponte = emMm(rosto.ponte, distancia - parametros.ponteAFrenteDasPupilasMm);
+  // Para onde o rosto aponta. Com a cabeça virada, um olho fica mais longe da
+  // câmera que o outro: a linha dos olhos é perpendicular à frente do rosto.
+  const frenteX = Math.tan(radianos(rosto.pose.guinada));
+  const frenteY = Math.tan(radianos(rosto.pose.arfagem));
+
+  // Essa diferença de profundidade depende da DP, que depende dela: converge em poucas voltas.
+  let od = escalar(retaOD, distancia + parametros.pupilaAoCentroRotacaoMm);
+  let oe = escalar(retaOE, distancia + parametros.pupilaAoCentroRotacaoMm);
+  for (let volta = 0; volta < 4; volta++) {
+    const desnivel = (oe.x - od.x) * frenteX + (oe.y - od.y) * frenteY;
+    od = escalar(retaOD, distancia - desnivel / 2 + parametros.pupilaAoCentroRotacaoMm);
+    oe = escalar(retaOE, distancia + desnivel / 2 + parametros.pupilaAoCentroRotacaoMm);
+  }
 
   // DNPs medidas ao longo da linha dos olhos, para não depender da inclinação da cabeça.
-  const dp = Math.hypot(oe.x - od.x, oe.y - od.y);
-  const linha = { x: (oe.x - od.x) / dp, y: (oe.y - od.y) / dp };
-  const dnpOD = (ponte.x - od.x) * linha.x + (ponte.y - od.y) * linha.y;
-  const dnpOE = (oe.x - ponte.x) * linha.x + (oe.y - ponte.y) * linha.y;
+  const olhos = subtrair(oe, od);
+  const dp = Math.hypot(olhos.x, olhos.y, olhos.z);
+  const linha = escalar(olhos, 1 / dp);
+
+  // A ponte fica à frente da linha dos olhos na direção do rosto, não na da
+  // câmera: sem isto, cada grau de guinada passaria ~0,4 mm de uma DNP para a outra.
+  const modulo = Math.hypot(frenteX, frenteY, 1);
+  const frente = { x: frenteX / modulo, y: frenteY / modulo, z: -1 / modulo };
+  const aFrente = parametros.ponteAFrenteDasPupilasMm + parametros.pupilaAoCentroRotacaoMm;
+  const retaPonte = reta(rosto.ponte, intrinsecos);
+  const ponte = escalar(retaPonte, (produtoEscalar(od, frente) + aFrente) / produtoEscalar(retaPonte, frente));
+
+  const dnpOD = produtoEscalar(subtrair(ponte, od), linha);
+  const dnpOE = dp - dnpOD;
 
   return { dnpOD, dnpOE, dp, distancia };
 }
+
+/**
+ * Mede pelo mapa de profundidade. Cada olho tem a própria distância, então a
+ * cabeça virada já aparece na posição 3D dos olhos, sem depender do ângulo que o
+ * ARKit informa; e o nariz é medido onde os óculos se apoiam.
+ */
+function medirPeloMapa(quadro: QuadroBruto, parametros: Parametros): MedidaQuadro | null {
+  const { rosto, mapa } = quadro;
+  const olhos = olhosNoMapa(quadro, parametros);
+  if (!rosto || !mapa || !olhos) return null;
+  const { od, oe } = olhos;
+  const dnpOD = linhaMediaDoNariz(mapa, od, oe, rosto.pose);
+  if (dnpOD === null) return null;
+
+  const dp = Math.hypot(oe.x - od.x, oe.y - od.y, oe.z - od.z);
+  const distancia = (od.z + oe.z) / 2 - parametros.pupilaAoCentroRotacaoMm;
+  return { dnpOD, dnpOE: dp - dnpOD, dp, distancia };
+}
+
+/** Centros de rotação dos dois olhos no sistema da câmera. */
+export function olhosNoMapa({ rosto, mapa, intrinsecos }: QuadroBruto, parametros: Parametros) {
+  if (!rosto || !mapa) return null;
+  const localizar = (pupila: Ponto2D) => {
+    const direcao = reta(pupila, intrinsecos);
+    const z = profundidadeDoOlho(mapa, direcao, rosto.pose, parametros);
+    return z === null ? null : escalar(direcao, z);
+  };
+  const od = localizar(rosto.pupilaOD);
+  const oe = localizar(rosto.pupilaOE);
+  return od && oe ? { od, oe } : null;
+}
+
+/** Direção da reta que sai da câmera e passa pelo pixel, com z = 1. */
+export const reta = (p: Ponto2D, k: Intrinsecos): Ponto3D => ({
+  x: (p.x - k.cx) / k.fx,
+  y: (p.y - k.cy) / k.fy,
+  z: 1,
+});
+
+const radianos = (graus: number) => (graus * Math.PI) / 180;
 
 /**
  * Diâmetro da íris em pixels, pelo par de pontos opostos mais próximo da

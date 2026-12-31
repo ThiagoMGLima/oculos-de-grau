@@ -1,4 +1,5 @@
 import ARKit
+import AVFoundation
 import ExpoModulesCore
 import RealityKit
 
@@ -17,6 +18,8 @@ class MedicaoView: ExpoView, ARSessionDelegate {
   private var ativa = false
   private var ocupado = false
   private var ultimoErro: String?
+  /// Instante do último quadro que trouxe leitura do sensor de profundidade.
+  private var ultimaProfundidade: TimeInterval = 0
 
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
@@ -68,6 +71,7 @@ class MedicaoView: ExpoView, ARSessionDelegate {
       configuracao.videoFormat = formato
     }
     ultimoErro = nil
+    ultimaProfundidade = 0
     arView.session.run(configuracao, options: [.resetTracking, .removeExistingAnchors])
   }
 
@@ -75,6 +79,14 @@ class MedicaoView: ExpoView, ARSessionDelegate {
 
   func session(_ session: ARSession, didUpdate frame: ARFrame) {
     guard ativa, !ocupado else { return }
+    // O sensor de profundidade lê menos vezes por segundo que a câmera: só
+    // interessam os quadros em que os dois leram juntos. Se ele parar de
+    // responder por 1 s, a medição segue sem o mapa.
+    if frame.capturedDepthData != nil {
+      ultimaProfundidade = frame.timestamp
+    } else if frame.timestamp - ultimaProfundidade < 1 {
+      return
+    }
     // Copia só os valores necessários; o ARFrame não é retido.
     let entrada = EntradaQuadro(frame: frame)
     ocupado = true
@@ -119,12 +131,15 @@ struct EntradaQuadro {
   /// Câmera → mundo.
   let camera: simd_float4x4
   let rosto: RostoARKit?
+  /// Mapa do TrueDepth, na mesma orientação da `imagem`.
+  let profundidade: AVDepthData?
 
   init(frame: ARFrame) {
     imagem = frame.capturedImage
     timestamp = frame.timestamp
     intrinsecos = frame.camera.intrinsics
     camera = frame.camera.transform
+    profundidade = frame.capturedDepthData
     let ancora = frame.anchors
       .compactMap { $0 as? ARFaceAnchor }
       .first(where: { $0.isTracked })

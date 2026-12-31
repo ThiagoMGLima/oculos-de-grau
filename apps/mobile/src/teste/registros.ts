@@ -68,6 +68,7 @@ export function montarRegistroTeste(dados: {
         dp: r.dp,
         confianca: r.confianca,
         dispersaoDp: r.dispersaoDp,
+        ...(r.diametroIrisMm !== undefined && { diametroIrisMm: r.diametroIrisMm }),
       };
   }
   if (Object.keys(resultados).length === 0) return null;

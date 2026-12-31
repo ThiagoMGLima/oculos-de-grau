@@ -3,11 +3,11 @@ import * as React from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 
 import type { MedicaoViewProps, MedicaoViewRef } from './Medicao.types';
-import type { QuadroBruto } from './nucleo/tipos';
+import { lerQuadroNativo, type QuadroNativo } from './quadro-nativo';
 
 type PropsNativas = {
   ativa: boolean;
-  onQuadro: (evento: { nativeEvent: Omit<QuadroBruto, 'rosto'> & { rosto?: QuadroBruto['rosto'] } }) => void;
+  onQuadro: (evento: { nativeEvent: QuadroNativo }) => void;
   onErro: (evento: { nativeEvent: { mensagem: string } }) => void;
   style?: StyleProp<ViewStyle>;
   ref?: React.Ref<MedicaoViewRef>;
@@ -29,8 +29,7 @@ export default function MedicaoView({
     <NativeView
       {...props}
       ref={ref}
-      // O lado nativo omite os campos ausentes; o núcleo espera rosto: null.
-      onQuadro={({ nativeEvent }) => onQuadro({ ...nativeEvent, rosto: nativeEvent.rosto ?? null })}
+      onQuadro={({ nativeEvent }) => onQuadro(lerQuadroNativo(nativeEvent))}
       onErro={({ nativeEvent }) => onErro?.(nativeEvent.mensagem)}
     />
   );

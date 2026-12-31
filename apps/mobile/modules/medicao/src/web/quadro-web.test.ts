@@ -4,7 +4,14 @@ import { medirQuadro } from '../nucleo/geometria';
 import { PARAMETROS_PADRAO } from '../nucleo/parametros';
 import { rostoSintetico } from '../nucleo/teste/rostoSintetico';
 import type { QuadroBruto } from '../nucleo/tipos';
-import { calcularPose, estimarIntrinsecos, montarQuadro, type SaidaFaceLandmarker } from './quadro-web';
+import {
+  calcularPose,
+  emCinza,
+  estimarIntrinsecos,
+  montarQuadro,
+  regioesDosOlhos,
+  type SaidaFaceLandmarker,
+} from './quadro-web';
 
 /** Faz o caminho inverso: quadro sintético → saída do MediaPipe (pontos normalizados). */
 function comoMediaPipe(quadro: QuadroBruto, piscadas = { direita: 0, esquerda: 0 }): SaidaFaceLandmarker {
@@ -96,6 +103,16 @@ describe('calcularPose', () => {
     expect(Math.abs(calcularPose({ data }, od, oe).guinada)).toBeCloseTo(10);
   });
 
+  it('sinais da pose: + para a direita da imagem e para baixo', () => {
+    const a = (10 * Math.PI) / 180;
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    // Terceira coluna = frente do rosto, com y para cima.
+    const direita = [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, -40, 1];
+    const baixo = [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, -40, 1];
+    expect(calcularPose({ data: direita }, od, oe).guinada).toBeCloseTo(10);
+    expect(calcularPose({ data: baixo }, od, oe).arfagem).toBeCloseTo(10);
+  });
+
   it('aceita a matriz em linha maior', () => {
     const a = (10 * Math.PI) / 180;
     const data = [Math.cos(a), 0, Math.sin(a), 0, 0, 1, 0, 0, -Math.sin(a), 0, Math.cos(a), -40, 0, 0, 0, 1];
@@ -105,5 +122,26 @@ describe('calcularPose', () => {
   it('rolagem sai da linha entre as pupilas', () => {
     const pose = calcularPose(undefined, od, { x: 600, y: 500 + 200 * Math.tan((8 * Math.PI) / 180) });
     expect(pose.rolagem).toBeCloseTo(8);
+  });
+});
+
+describe('regioesDosOlhos', () => {
+  const rosto = rostoSintetico().rosto!;
+
+  it('recorta cada olho centrado na pupila, em proporção à distância entre elas', () => {
+    const { od, oe } = regioesDosOlhos({ ...rosto, pupilaOD: { x: 400, y: 500 }, pupilaOE: { x: 600, y: 510 } }, 1080, 1440);
+    expect(od).toEqual({ x: 356, y: 474, largura: 88, altura: 52 });
+    expect(oe).toEqual({ x: 556, y: 484, largura: 88, altura: 52 });
+  });
+
+  it('não sai da imagem', () => {
+    const { od } = regioesDosOlhos({ ...rosto, pupilaOD: { x: 10, y: 5 }, pupilaOE: { x: 210, y: 5 } }, 1080, 1440);
+    expect(od).toMatchObject({ x: 0, y: 0 });
+  });
+});
+
+describe('emCinza', () => {
+  it('pesa as cores como o olho vê', () => {
+    expect(Array.from(emCinza([255, 255, 255, 255, 255, 0, 0, 255, 0, 0, 255, 0]))).toEqual([255, 76, 29]);
   });
 });

@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { agregar, mediana } from './agregacao';
-import { PARAMETROS_PADRAO } from './parametros';
-import type { MedidaQuadro } from './tipos';
+import { PARAMETROS_PADRAO, type Parametros } from './parametros';
+import type { MedidaQuadro, MetodoEscala } from './tipos';
+
+/** Aparelho com a escala conferida com gabarito: o único caso em que cabe confiança alta. */
+const CONFERIDO = { ...PARAMETROS_PADRAO, escalaConferida: true };
 
 /** Ruído determinístico entre −amplitude e +amplitude. */
 const ruido = (i: number, amplitude: number) => Math.sin(i * 12.9898) * amplitude;
@@ -48,14 +51,14 @@ describe('agregar', () => {
   });
 
   it('quadros idênticos não são descartados', () => {
-    const r = agregar(medidas(30, { dnpOD: 31, dnpOE: 32 }, 0), 'iris', PARAMETROS_PADRAO)!;
+    const r = agregar(medidas(30, { dnpOD: 31, dnpOE: 32 }, 0), 'mapa', CONFERIDO)!;
     expect(r.quadrosDescartados).toBe(0);
     expect(r.confianca).toBe('alta');
   });
 
   it('confiança cai com a dispersão', () => {
     const conf = (amplitude: number) =>
-      agregar(medidas(30, { dnpOD: 31, dnpOE: 32 }, amplitude), 'iris', PARAMETROS_PADRAO)!
+      agregar(medidas(30, { dnpOD: 31, dnpOE: 32 }, amplitude), 'mapa', CONFERIDO)!
         .confianca;
     expect(conf(0.2)).toBe('alta');
     expect(conf(0.5)).toBe('media');
@@ -65,6 +68,33 @@ describe('agregar', () => {
   it('confiança baixa quando muitos quadros são descartados', () => {
     const quadros = medidas(30, { dnpOD: 31, dnpOE: 32 }, 0.1);
     for (let i = 0; i < 10; i++) quadros[i] = { dnpOD: 40, dnpOE: 32, dp: 72, distancia: 400 };
-    expect(agregar(quadros, 'iris', PARAMETROS_PADRAO)!.confianca).toBe('baixa');
+    expect(agregar(quadros, 'mapa', PARAMETROS_PADRAO)!.confianca).toBe('baixa');
+  });
+
+  it('por mais que se repita, só chega a alta pelo mapa e em aparelho conferido', () => {
+    const conf = (metodo: MetodoEscala, parametros: Parametros) =>
+      agregar(medidas(30, { dnpOD: 31, dnpOE: 32 }, 0), metodo, parametros)!.confianca;
+    expect(conf('mapa', PARAMETROS_PADRAO)).toBe('media');
+    expect(conf('mapa', CONFERIDO)).toBe('alta');
+    expect(conf('profundidade', CONFERIDO)).toBe('media');
+    expect(conf('iris', CONFERIDO)).toBe('baixa');
+  });
+
+  it('confiança baixa sem a borda da íris ou com poucos quadros', () => {
+    const quadros = medidas(30, { dnpOD: 31, dnpOE: 32 }, 0);
+    expect(agregar(quadros, 'mapa', PARAMETROS_PADRAO, true)!.confianca).toBe('baixa');
+    expect(agregar(quadros.slice(0, 5), 'mapa', PARAMETROS_PADRAO)!.confianca).toBe('baixa');
+  });
+
+  it('íris de tamanho impossível denuncia escala errada', () => {
+    const com = (diametroIris: number) =>
+      agregar(
+        medidas(30, { dnpOD: 31, dnpOE: 32 }, 0).map((m) => ({ ...m, diametroIris })),
+        'mapa',
+        CONFERIDO,
+      )!;
+    expect(com(11.8)).toMatchObject({ confianca: 'alta', diametroIrisMm: 11.8 });
+    expect(com(10).confianca).toBe('baixa');
+    expect(com(13.5).confianca).toBe('baixa');
   });
 });

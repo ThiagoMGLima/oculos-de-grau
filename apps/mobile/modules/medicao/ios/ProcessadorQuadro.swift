@@ -1,4 +1,5 @@
 import ARKit
+import AVFoundation
 import CoreImage
 import MediaPipeTasksVision
 
@@ -119,6 +120,23 @@ final class ProcessadorQuadro {
       "olhoOD": orientacao.aplicar(geometria.olhoOD).dicionario,
       "olhoOE": orientacao.aplicar(geometria.olhoOE).dicionario,
     ]
+
+    let ponto = { (i: Int) -> CGPoint in
+      CGPoint(x: CGFloat(pontos[i].x) * CGFloat(largura), y: CGFloat(pontos[i].y) * CGFloat(altura))
+    }
+    let (pupilaOD, pupilaOE) = (ponto(468), ponto(473))
+    let distancia = hypot(pupilaOE.x - pupilaOD.x, pupilaOE.y - pupilaOD.y)
+    if let od = Self.recorteOlho(imagem, centro: pupilaOD, distancia: distancia),
+       let oe = Self.recorteOlho(imagem, centro: pupilaOE, distancia: distancia) {
+      quadro["recortes"] = ["od": od, "oe": oe]
+    }
+    if let profundidade = entrada.profundidade {
+      let meio = CGPoint(x: (pupilaOD.x + pupilaOE.x) / 2, y: (pupilaOD.y + pupilaOE.y) / 2)
+      quadro["mapa"] = Self.recorteMapa(profundidade, orientacao: orientacao, intrinsecosImagem: intrinsecosNativos,
+                                        larguraImagem: larguraNativa, alturaImagem: alturaNativa,
+                                        meio: CGPoint(x: meio.x - CGFloat(largura) / 2, y: meio.y - CGFloat(altura) / 2),
+                                        distancia: distancia)
+    }
     return quadro
   }
 
@@ -190,6 +208,104 @@ final class ProcessadorQuadro {
       }
     }
     return n > 0 ? Double(soma) / Double(n) / 255 : 0.5
+  }
+
+  // MARK: Recortes para o núcleo TS
+
+  /// Olho em tons de cinza, na resolução da câmera. Mesmas proporções de
+  /// `regioesDosOlhos` (src/web/quadro-web.ts). `imagem` é BGRA, em pé e sem espelho.
+  private static func recorteOlho(_ imagem: CVPixelBuffer, centro: CGPoint, distancia: CGFloat) -> [String: Any]? {
+    let larguraTotal = CVPixelBufferGetWidth(imagem)
+    let alturaTotal = CVPixelBufferGetHeight(imagem)
+    let largura = min(larguraTotal, Int((distancia * 0.44).rounded()))
+    let altura = min(alturaTotal, Int((distancia * 0.26).rounded()))
+    guard largura > 0, altura > 0 else { return nil }
+    let x = max(0, min(larguraTotal - largura, Int((centro.x - CGFloat(largura) / 2).rounded())))
+    let y = max(0, min(alturaTotal - altura, Int((centro.y - CGFloat(altura) / 2).rounded())))
+
+    CVPixelBufferLockBaseAddress(imagem, .readOnly)
+    defer { CVPixelBufferUnlockBaseAddress(imagem, .readOnly) }
+    guard let base = CVPixelBufferGetBaseAddress(imagem) else { return nil }
+    let bytesPorLinha = CVPixelBufferGetBytesPerRow(imagem)
+    let bytes = base.assumingMemoryBound(to: UInt8.self)
+    var pixels = [UInt8](repeating: 0, count: largura * altura)
+    for j in 0..<altura {
+      for i in 0..<largura {
+        let p = (y + j) * bytesPorLinha + (x + i) * 4
+        let cinza = 0.114 * Double(bytes[p]) + 0.587 * Double(bytes[p + 1]) + 0.299 * Double(bytes[p + 2])
+        pixels[j * largura + i] = UInt8(min(255, cinza.rounded()))
+      }
+    }
+    return ["x": x, "y": y, "largura": largura, "altura": altura, "pixels": Data(pixels)]
+  }
+
+  /// Região dos olhos e do nariz no mapa do TrueDepth, em mm (Float32), em pé e
+  /// sem espelho. Pontos sem leitura vão como 0. `meio` (entre as pupilas) é dado
+  /// a partir do centro da imagem em pé; mapa e imagem têm o mesmo centro e cobrem
+  /// a mesma largura nativa, mesmo quando o formato do vídeo corta a altura (16:9).
+  private static func recorteMapa(_ dados: AVDepthData, orientacao: Orientacao, intrinsecosImagem: Intrinsecos,
+                                  larguraImagem: Int, alturaImagem: Int,
+                                  meio: CGPoint, distancia: CGFloat) -> [String: Any]? {
+    let metros = dados.depthDataType == kCVPixelFormatType_DepthFloat32
+      ? dados : dados.converting(toDepthDataType: kCVPixelFormatType_DepthFloat32)
+    let mapa = metros.depthDataMap
+    let larguraNativa = CVPixelBufferGetWidth(mapa)
+    let alturaNativa = CVPixelBufferGetHeight(mapa)
+
+    // A calibração do próprio mapa, quando vem; senão, a da imagem reduzida.
+    let escala = Double(larguraNativa) / Double(larguraImagem)
+    let nativos: Intrinsecos
+    var larguraReferencia: Double?
+    if let calibracao = metros.cameraCalibrationData {
+      let m = calibracao.intrinsicMatrix
+      let referencia = Double(calibracao.intrinsicMatrixReferenceDimensions.width)
+      let reducao = Double(larguraNativa) / referencia
+      larguraReferencia = referencia
+      nativos = Intrinsecos(fx: Double(m.columns.0.x) * reducao, fy: Double(m.columns.1.y) * reducao,
+                            cx: Double(m.columns.2.x) * reducao, cy: Double(m.columns.2.y) * reducao)
+    } else {
+      nativos = Intrinsecos(fx: intrinsecosImagem.fx * escala, fy: intrinsecosImagem.fy * escala,
+                            cx: intrinsecosImagem.cx * escala,
+                            cy: Double(alturaNativa) / 2 + (intrinsecosImagem.cy - Double(alturaImagem) / 2) * escala)
+    }
+
+    let (larguraTotal, alturaTotal) = orientacao.tamanho(larguraNativa, alturaNativa)
+    let d = Double(distancia) * escala
+    let x = max(0, Int((Double(larguraTotal) / 2 + Double(meio.x) * escala - d).rounded()))
+    let y = max(0, Int((Double(alturaTotal) / 2 + Double(meio.y) * escala - 0.6 * d).rounded()))
+    let largura = min(larguraTotal - x, Int((2 * d).rounded()))
+    let altura = min(alturaTotal - y, Int((1.45 * d).rounded()))
+    guard largura > 0, altura > 0 else { return nil }
+
+    CVPixelBufferLockBaseAddress(mapa, .readOnly)
+    defer { CVPixelBufferUnlockBaseAddress(mapa, .readOnly) }
+    guard let base = CVPixelBufferGetBaseAddress(mapa) else { return nil }
+    let bytesPorLinha = CVPixelBufferGetBytesPerRow(mapa)
+    var mm = [Float32](repeating: 0, count: largura * altura)
+    for j in 0..<altura {
+      for i in 0..<largura {
+        // Do centro do pixel em pé para o nativo.
+        let (u, v) = orientacao.desgirar(Double(x + i) + 0.5 - Double(larguraTotal) / 2,
+                                         Double(y + j) + 0.5 - Double(alturaTotal) / 2)
+        let coluna = Int((u + Double(larguraNativa) / 2).rounded(.down))
+        let linha = Int((v + Double(alturaNativa) / 2).rounded(.down))
+        guard coluna >= 0, linha >= 0, coluna < larguraNativa, linha < alturaNativa else { continue }
+        let valor = base.advanced(by: linha * bytesPorLinha).assumingMemoryBound(to: Float32.self)[coluna]
+        if valor.isFinite, valor > 0 { mm[j * largura + i] = valor * 1000 }
+      }
+    }
+    var recorte: [String: Any] = [
+      "intrinsecos": orientacao.aplicar(nativos, larguraNativa, alturaNativa).dicionario,
+      "x": x, "y": y, "largura": largura, "altura": altura,
+      "mm": mm.withUnsafeBufferPointer { Data(buffer: $0) },
+      "absoluta": metros.depthDataAccuracy == .absolute,
+    ]
+    // Sem calibração própria os dois valores seriam iguais por construção: melhor não informar.
+    if let larguraReferencia {
+      recorte["fxNaImagem"] = nativos.fx / escala
+      recorte["larguraReferencia"] = larguraReferencia
+    }
+    return recorte
   }
 
   private static func graus(_ radianos: Double) -> Double { radianos * 180 / .pi }
@@ -292,6 +408,9 @@ struct Orientacao {
   var trocaEixos: Bool { a == 0 }
 
   func girar(_ x: Double, _ y: Double) -> (Double, Double) { (a * x + b * y, c * x + d * y) }
+
+  /// Inversa de `girar` (a matriz é ortogonal: a inversa é a transposta).
+  func desgirar(_ x: Double, _ y: Double) -> (Double, Double) { (a * x + c * y, b * x + d * y) }
 
   func tamanho(_ largura: Int, _ altura: Int) -> (Int, Int) {
     trocaEixos ? (altura, largura) : (largura, altura)

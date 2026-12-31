@@ -36,7 +36,15 @@ export type Analise = {
   avisos: string[];
 };
 
-const METODOS: MetodoEscala[] = ['iris', 'profundidade'];
+const METODOS: MetodoEscala[] = ['iris', 'profundidade', 'mapa'];
+
+/**
+ * Diâmetro médio da íris em adultos, em mm. Cada pessoa varia ~0,4 mm, mas a
+ * média de um grupo não: se ela sai do lugar, é a escala do aparelho que erra.
+ */
+const IRIS_MEDIA_MM = 11.8;
+const DESVIO_IRIS_MM = 0.4;
+const PESSOAS_PARA_CONFERIR_IRIS = 8;
 
 /** Diferenças são app − referência; viés positivo = o app mede a mais. */
 export function blandAltman(diferencas: readonly number[]): BlandAltman {
@@ -87,6 +95,51 @@ function repetibilidade(registros: readonly RegistroTeste[], metodo: MetodoEscal
 const mesmasMedidas = (a?: Medidas, b?: Medidas) =>
   a === b || (!!a && !!b && a.dp === b.dp && a.dnpOD === b.dnpOD && a.dnpOE === b.dnpOE);
 
+function conferirEscala(registros: readonly RegistroTeste[]): string[] {
+  const porPessoa = new Map<string, Map<string, number[]>>();
+  for (const r of registros) {
+    for (const metodo of METODOS) {
+      const iris = r.resultados[metodo]?.diametroIrisMm;
+      if (iris === undefined) continue;
+      const grupo = `${rotuloAparelho(r)}, método ${metodo}`;
+      const pessoas = porPessoa.get(grupo) ?? new Map<string, number[]>();
+      pessoas.set(r.participante, [...(pessoas.get(r.participante) ?? []), iris]);
+      porPessoa.set(grupo, pessoas);
+    }
+  }
+  const media = (v: readonly number[]) => v.reduce((s, x) => s + x, 0) / v.length;
+  return [...porPessoa].flatMap(([grupo, pessoas]) => {
+    if (pessoas.size < PESSOAS_PARA_CONFERIR_IRIS) return [];
+    const iris = media([...pessoas.values()].map(media));
+    if (Math.abs(iris - IRIS_MEDIA_MM) <= DESVIO_IRIS_MM) return [];
+    const mm = (v: number) => v.toFixed(1).replace('.', ',');
+    return [
+      `${grupo}: a íris média deu ${mm(iris)} mm, e o esperado é ~${mm(IRIS_MEDIA_MM)}. A escala deste aparelho parece errada.`,
+    ];
+  });
+}
+
+/** Diferença entre as distâncias focais do mapa e da imagem a partir da qual vale avisar, em fração. */
+const DIFERENCA_FOCAL_MAXIMA = 0.01;
+/** Referência informada pelo ARKit nos aparelhos em que o mapa vinha 5% mais aberto que a imagem. */
+const LARGURA_DO_DEFEITO = 3248;
+
+function conferirSensor(registros: readonly RegistroTeste[]): string[] {
+  const avisos = new Set<string>();
+  for (const r of registros) {
+    const s = r.resultados.mapa?.sensor;
+    if (!s) continue;
+    const aparelho = rotuloAparelho(r);
+    if (s.absoluta === false) avisos.add(`${aparelho}: o sensor informou distância relativa, e não absoluta. O método mapa não vale nele.`);
+    if (s.fxMapa === undefined) avisos.add(`${aparelho}: o mapa veio sem calibração própria.`);
+    else if (Math.abs(s.fxMapa / s.fxImagem - 1) > DIFERENCA_FOCAL_MAXIMA)
+      avisos.add(`${aparelho}: as distâncias focais do mapa e da imagem não batem.`);
+    if (s.larguraReferencia === LARGURA_DO_DEFEITO)
+      avisos.add(`${aparelho}: a calibração do mapa tem a mesma referência (${LARGURA_DO_DEFEITO} px) de aparelhos com o mapa desalinhado. Rode "Conferir aparelho".`);
+  }
+  return [...avisos].sort();
+}
+
 function verificar(registros: readonly RegistroTeste[]): Pick<Analise, 'pupilometro' | 'avisos'> {
   const primeiro = new Map<string, RegistroTeste>();
   const divergentes = new Set<string>();
@@ -113,7 +166,7 @@ function verificar(registros: readonly RegistroTeste[]): Pick<Analise, 'pupilome
             10,
         };
 
-  return { pupilometro, avisos };
+  return { pupilometro, avisos: [...avisos, ...conferirSensor(registros), ...conferirEscala(registros)] };
 }
 
 export function analisar(registros: readonly RegistroTeste[], criterio: Criterio): Analise {

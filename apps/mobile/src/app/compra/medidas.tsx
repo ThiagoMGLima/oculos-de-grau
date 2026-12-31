@@ -127,7 +127,7 @@ export default function TelaMedidas() {
       </Cartao>
 
       {medidas.confianca === 'baixa' && (
-        <Aviso>A medição oscilou bastante. Recomendamos medir de novo, num lugar bem iluminado.</Aviso>
+        <Aviso>Esta medição não é confiável o bastante para fazer as lentes. Confirme as medidas numa ótica.</Aviso>
       )}
 
       {editando ? formulario : <Botao titulo="Editar valores" variante="texto" onPress={abrirEdicao} />}

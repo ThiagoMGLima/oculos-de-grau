@@ -126,4 +126,40 @@ describe('repetições, segunda leitura e navegador', () => {
     ]);
     expect(analisar([base, comDp(630, 1)], CRITERIO).avisos).toEqual([]);
   });
+
+  it('avisa quando a íris média de um aparelho denuncia escala errada', () => {
+    const comIris = (diametro: number, pessoas: number) =>
+      Array.from({ length: pessoas }, (_, i) => {
+        const r = registro(`P${i}`, 'iPhone XR', [310, 320], [310, 320]);
+        r.resultados.mapa = { dnpOD: 310, dnpOE: 320, dp: 630, confianca: 'alta', diametroIrisMm: diametro };
+        return r;
+      });
+    const deEscala = (registros: RegistroTeste[]) =>
+      analisar(registros, CRITERIO).avisos.filter((a) => a.includes('íris média'));
+    expect(deEscala(comIris(11.8, 8))).toEqual([]);
+    expect(deEscala(comIris(12.5, 8))).toHaveLength(1);
+    // Com poucas pessoas, a média ainda pode ser só variação natural.
+    expect(deEscala(comIris(12.5, 5))).toEqual([]);
+  });
+});
+
+describe('avisos do sensor', () => {
+  const comSensor = (sensor: NonNullable<RegistroTeste['resultados']['mapa']>['sensor']) => {
+    const r = registro('P01', 'iPhone XR', [310, 320], [310, 320]);
+    r.resultados.mapa = { dnpOD: 310, dnpOE: 320, dp: 630, confianca: 'media', sensor };
+    return analisar([r, r], CRITERIO).avisos;
+  };
+
+  it('sem nada fora do lugar, não avisa', () => {
+    expect(comSensor({ fxImagem: 1270, fxMapa: 1271, larguraReferencia: 4032, absoluta: true })).toEqual([]);
+  });
+
+  it('avisa uma vez por aparelho sobre distância relativa, focais diferentes e a referência suspeita', () => {
+    expect(comSensor({ fxImagem: 1270, fxMapa: 1270, absoluta: false })).toEqual([expect.stringContaining('relativa')]);
+    expect(comSensor({ fxImagem: 1270, fxMapa: 1200, absoluta: true })).toEqual([expect.stringContaining('não batem')]);
+    expect(comSensor({ fxImagem: 1284, fxMapa: 1284, larguraReferencia: 3248, absoluta: true })).toEqual([
+      expect.stringContaining('Conferir aparelho'),
+    ]);
+    expect(comSensor({ fxImagem: 1270, absoluta: true })).toEqual([expect.stringContaining('sem calibração')]);
+  });
 });
