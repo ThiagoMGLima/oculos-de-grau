@@ -3,12 +3,14 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/registro.ts"
+    ".": "./src/registro.ts",
+    "./serie": "./src/serie.ts"
   },
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "analisar": "node src/cli.ts"
+    "analisar": "node src/cli.ts",
+    "analisar-serie": "node src/cli-serie.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

@@ -106,7 +106,8 @@ function sortear(k: number, d: Defeito) {
 function medir({c, r}: any, t: any, d: Defeito): Linha {
   const {e, ar} = sortear(c.k, d);
   // A sessão do app, com os 8 quadros da bancada no lugar de 30, num aparelho já conferido.
-  const p: Parametros = {...PARAMETROS_PADRAO, preparoMs: 0, quadrosAlvo: 8, quadrosMinimos: 3, escalaConferida: true};
+  // A distância é a do plano, para comparar uma com a outra: a faixa do app recusaria as demais.
+  const p: Parametros = {...PARAMETROS_PADRAO, distanciaMinimaMm: 200, distanciaMaximaMm: 600, preparoMs: 0, quadrosAlvo: 8, quadrosMinimos: 3, escalaConferida: true};
   const u = t.oe.map((v: number, i: number) => (v - t.od[i]) / t.dp);
   const dnpEm = (q: number[]) => q.reduce((s, v, i) => s + (v - (t.od[i] - (i == 2 ? c.rcor - 10 : 0))) * u[i], 0);
   const apoio = (dnpEm(t.dorso[0]) + dnpEm(t.dorso[1])) / 2;

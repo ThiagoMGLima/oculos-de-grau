@@ -41,11 +41,15 @@ export function agregar(
   const dnpOD = Math.round(mediana(usadas.map((m) => m.dnpOD)) * 10);
   const dnpOE = Math.round(mediana(usadas.map((m) => m.dnpOE)) * 10);
   const dispersaoDp = desvioRobusto(usadas.map((m) => m.dp));
+  const dispersaoDnp = Math.max(
+    desvioRobusto(usadas.map((m) => m.dnpOD)),
+    desvioRobusto(usadas.map((m) => m.dnpOE)),
+  );
   const fracaoDescartada = (medidas.length - usadas.length) / medidas.length;
   const diametros = usadas.flatMap((m) => m.diametroIris ?? []);
   const diametroIrisMm = diametros.length ? mediana(diametros) : undefined;
 
-  let confianca = classificar(dispersaoDp, fracaoDescartada, parametros);
+  let confianca = classificar(Math.max(dispersaoDp, dispersaoDnp), fracaoDescartada, parametros);
   // Repetir bem não é acertar: um erro de escala é igual em todos os quadros.
   if (confianca === 'alta' && !(metodo === 'mapa' && parametros.escalaConferida)) confianca = 'media';
   // A íris varia ~4% entre pessoas (~2,7 mm na DP): sozinha, não serve para fazer lentes.
@@ -65,6 +69,7 @@ export function agregar(
     dp: dnpOD + dnpOE,
     confianca,
     dispersaoDp,
+    dispersaoDnp,
     ...(diametroIrisMm !== undefined && { diametroIrisMm }),
     quadrosUsados: usadas.length,
     quadrosDescartados: medidas.length - usadas.length,

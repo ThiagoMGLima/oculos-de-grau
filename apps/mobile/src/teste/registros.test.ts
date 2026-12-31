@@ -56,7 +56,7 @@ describe('montarRegistroTeste', () => {
       montarRegistroTeste({
         cadastro: valido.valor,
         resultado: {
-          iris: { metodo: 'iris', dnpOD: 312, dnpOE: 322, dp: 634, confianca: 'media', dispersaoDp: 0.4, quadrosUsados: 30, quadrosDescartados: 2 },
+          iris: { metodo: 'iris', dnpOD: 312, dnpOE: 322, dp: 634, confianca: 'media', dispersaoDp: 0.4, dispersaoDnp: 0.3, quadrosUsados: 30, quadrosDescartados: 2 },
         },
         tentativa: 2,
         sistema: 'ios',

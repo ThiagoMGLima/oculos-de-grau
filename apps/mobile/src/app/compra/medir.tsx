@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CameraMedicao } from '@/demo/componentes/camera-medicao';
@@ -9,10 +9,39 @@ import { Aviso, Botao, Cartao, Etiqueta, Paragrafo, Rotulo, Tela, Titulo, estilo
 import { useDemo } from '@/demo/estado';
 import { dnpValida, formatarMm, lerMm } from '@/demo/regras';
 import { cores, espaco } from '@/demo/tema';
-import { prepararMedicao, type ResultadoMetodo, type ResultadoSessao } from '@medicao';
+import {
+  escolherResultado,
+  Medicao,
+  prepararMedicao,
+  type Escolha,
+  type MotivoRepetir,
+  type ResultadoSessao,
+} from '@medicao';
 
 const TEXTO_CONFIANCA = { alta: 'Confiança alta', media: 'Confiança média', baixa: 'Confiança baixa' } as const;
 const TOM_CONFIANCA = { alta: 'sucesso', media: 'primario', baixa: 'alerta' } as const;
+
+const TEXTO_REPETIR: Record<MotivoRepetir, { motivo: string; dica: string }> = {
+  sem_leitura: {
+    motivo: 'O sensor do Face ID não conseguiu ler bem o seu rosto.',
+    dica: 'Passe um pano na parte de cima da tela, onde fica a câmera, saia do sol direto e segure o celular a 30 cm do rosto.',
+  },
+  sensor_duvidoso: {
+    motivo: 'O sensor do seu celular passou dados que não batem, e a medida não seria confiável.',
+    dica: 'Neste aparelho, medir de novo pode não resolver. O mais seguro é medir numa ótica e informar os valores.',
+  },
+  olhos_encobertos: {
+    motivo: 'A câmera não conseguiu ver bem o contorno dos seus olhos.',
+    dica: 'Tire os óculos, afaste o cabelo do rosto, fique de frente para a luz e mantenha os olhos bem abertos.',
+  },
+  instavel: {
+    motivo: 'A medição não ficou firme o bastante para fazer as lentes.',
+    dica: 'Apoie os cotovelos numa mesa, abra bem os olhos e fique parado, olhando para a lente, até completar.',
+  },
+};
+
+/** Tentativas sem resultado até a própria tela oferecer os campos para digitar as medidas. */
+const FALHAS_PARA_DIGITAR = 2;
 
 type Fase = 'instrucoes' | 'medindo' | 'resultado';
 
@@ -20,41 +49,50 @@ export default function TelaMedir() {
   const { atualizarCompra } = useDemo();
   const insets = useSafeAreaInsets();
   const [fase, setFase] = useState<Fase>('instrucoes');
-  const [resultado, setResultado] = useState<ResultadoMetodo | null>(null);
-  // Valores do resultado, editáveis na própria tela de conclusão.
+  const [escolha, setEscolha] = useState<Escolha | null>(null);
+  const [falhas, setFalhas] = useState(0);
+  // Só iPhone tem o sensor. Até o aparelho responder, vale o critério mais rígido.
+  const [temSensor, setTemSensor] = useState(Platform.OS === 'ios');
+  // Valores do resultado, editáveis na própria tela de conclusão, ou digitados quando não há resultado.
   const [dnpOD, setDnpOD] = useState('');
   const [dnpOE, setDnpOE] = useState('');
   // Começa a baixar a análise do rosto enquanto a pessoa lê as instruções.
   useEffect(() => prepararMedicao(), []);
+  useEffect(() => {
+    if (Platform.OS === 'ios') Medicao.disponibilidade().then((d) => setTemSensor(d.profundidade));
+  }, []);
 
   const voltar = () => (router.canGoBack() ? router.back() : router.replace('/compra/medidas'));
 
   function comecar() {
-    setResultado(null);
+    setEscolha(null);
     setFase('medindo');
   }
 
   function aoConcluir(r: ResultadoSessao) {
-    const medido = r.mapa ?? r.profundidade ?? r.iris ?? null;
-    setResultado(medido);
+    const nova = escolherResultado(r, { temSensor });
+    const medido = nova.tipo === 'pronta' ? nova.medida : null;
+    setEscolha(nova);
+    if (!medido) setFalhas((n) => n + 1);
     setDnpOD(medido ? textoMm(medido.dnpOD) : '');
     setDnpOE(medido ? textoMm(medido.dnpOE) : '');
     setFase('resultado');
   }
 
+  const resultado = escolha?.tipo === 'pronta' ? escolha.medida : null;
   const od = lerMm(dnpOD);
   const oe = lerMm(dnpOE);
   const validas = dnpValida(od) && dnpValida(oe);
   const alteradas = !!resultado && validas && (od !== resultado.dnpOD || oe !== resultado.dnpOE);
 
   function usarMedidas() {
-    if (!resultado || !validas) return;
+    if (!validas) return;
     atualizarCompra({
       medidas: {
         dnpOD: od,
         dnpOE: oe,
-        origem: 'app',
-        confianca: resultado.confianca,
+        origem: resultado ? 'app' : 'digitada',
+        confianca: resultado?.confianca ?? null,
         alteradaPeloCliente: alteradas,
       },
     });
@@ -76,8 +114,10 @@ export default function TelaMedir() {
         {[
           ['👓', 'Tire os óculos', 'A armação atrapalha a câmera de ver as pupilas.'],
           ['💡', 'Fique num lugar iluminado', 'De frente para a luz, sem sombra no rosto.'],
-          ['📱', 'Celular na altura dos olhos', 'Com o braço meio dobrado, a uns 40 cm do rosto.'],
-          ['👀', 'Olhe para a lente da câmera', 'Para a lente, não para a sua imagem na tela. Fique parado até completar.'],
+          ['📱', 'Celular na altura dos olhos', 'Deixe a lente de frente para os olhos.'],
+          ['📏', 'A 30 cm do rosto', 'É o comprimento de uma folha A4. A tela avisa quando chegar perto ou longe demais.'],
+          ['👀', 'Olhe para a lente da câmera', 'Para a lente, não para a sua imagem na tela.'],
+          ['🔁', 'São 3 medições rápidas', 'Fique parado em cada uma. Entre elas, abaixe o celular até o peito e traga de volta.'],
         ].map(([icone, titulo, texto]) => (
           <Cartao key={titulo} style={{ flexDirection: 'row', alignItems: 'center', gap: espaco.lg }}>
             <Text style={{ fontSize: 30 }}>{icone}</Text>
@@ -88,6 +128,36 @@ export default function TelaMedir() {
           </Cartao>
         ))}
         <Paragrafo suave>A imagem do seu rosto é analisada no próprio celular e não é guardada nem enviada.</Paragrafo>
+      </Tela>
+    );
+  }
+
+  if (fase === 'resultado' && escolha?.tipo === 'repetir') {
+    const { motivo, dica } = TEXTO_REPETIR[escolha.motivo];
+    const podeDigitar = falhas >= FALHAS_PARA_DIGITAR || escolha.motivo === 'sensor_duvidoso';
+    return (
+      <Tela
+        rodape={
+          <>
+            <Botao titulo="Medir de novo" onPress={comecar} />
+            <Botao titulo="Voltar" variante="texto" onPress={voltar} />
+          </>
+        }
+      >
+        <View style={{ height: insets.top }} />
+        <Titulo>Não deu para medir desta vez</Titulo>
+        <Paragrafo>{motivo}</Paragrafo>
+        <Aviso tom="primario">💡 {dica}</Aviso>
+        {podeDigitar && (
+          <Cartao>
+            <Rotulo>Já tem as medidas da ótica?</Rotulo>
+            <CamposDnp od={dnpOD} oe={dnpOE} aoMudarOD={setDnpOD} aoMudarOE={setDnpOE} />
+            <Text style={base.pequeno}>
+              Se ainda não tem, peça a uma ótica para medir a sua DNP: a distância do centro do nariz até cada pupila.
+            </Text>
+            <Botao titulo="Usar estas medidas" variante="secundario" onPress={usarMedidas} desabilitado={!validas} />
+          </Cartao>
+        )}
       </Tela>
     );
   }
@@ -132,10 +202,10 @@ export default function TelaMedir() {
           </Cartao>
         )}
         {resultado?.confianca === 'baixa' && (
+          // Só acontece pela íris: com o sensor, confiança baixa pede para repetir.
           <Aviso>
-            {resultado.metodo === 'iris'
-              ? 'Sem o sensor de profundidade do Face ID, a medição pode errar alguns milímetros. Confirme as medidas numa ótica antes de encomendar as lentes.'
-              : 'Esta medição não é confiável o bastante para fazer as lentes. Meça de novo, parado e num lugar bem iluminado, ou confirme as medidas numa ótica.'}
+            Sem o sensor de profundidade do Face ID, a medição pode errar alguns milímetros. Confirme as medidas numa
+            ótica antes de encomendar as lentes.
           </Aviso>
         )}
         <Paragrafo suave>
@@ -145,7 +215,7 @@ export default function TelaMedir() {
     );
   }
 
-  return <CameraMedicao aoConcluir={aoConcluir} aoCancelar={() => setFase('instrucoes')} />;
+  return <CameraMedicao aoConcluir={aoConcluir} aoCancelar={() => setFase('instrucoes')} temSensor={temSensor} />;
 }
 
 const estilos = StyleSheet.create({

@@ -37,15 +37,21 @@ describe('checarQuadro', () => {
     expect(checar({ abertura: 0.3 })).toContain('olhos_fechados');
   });
 
-  it('reprova distância fora de 30–50 cm', () => {
-    expect(checar({ distancia: 250 })).toContain('muito_perto');
-    expect(checar({ distancia: 560 })).toContain('muito_longe');
+  it('pede 30 cm, com folga de 2,5 cm para o balanço da mão', () => {
+    expect(checar({ distancia: 280 })).toEqual([]);
+    expect(checar({ distancia: 320 })).toEqual([]);
+    expect(checar({ distancia: 270 })).toEqual(['muito_perto']);
+    expect(checar({ distancia: 330 })).toEqual(['muito_longe']);
+  });
+
+  it('a distância é o primeiro problema: corrigi-la muda a pose e o centro', () => {
+    expect(checar({ distancia: 400, guinada: 10, abertura: 0.3, luminancia: 0.1 })[0]).toBe('muito_longe');
   });
 
   it('usa a profundidade do ARKit para a distância quando existe', () => {
     // Íris grande engana a escala pela íris (parece mais perto), mas a profundidade não.
-    expect(checar({ distancia: 320, diametroIris: 13.5 })).toContain('muito_perto');
-    expect(checar({ distancia: 320, diametroIris: 13.5, comProfundidade: true })).toEqual([]);
+    expect(checar({ distancia: 300, diametroIris: 13.5 })).toContain('muito_perto');
+    expect(checar({ distancia: 300, diametroIris: 13.5, comProfundidade: true })).toEqual([]);
   });
 
   it('reprova iluminação ruim', () => {

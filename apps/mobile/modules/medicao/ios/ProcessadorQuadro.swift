@@ -32,7 +32,8 @@ final class ProcessadorQuadro {
   private var tamanhoPool = (largura: 0, altura: 0)
   private var orientacao: Orientacao?
   private var ultimoTimestampMs = -1
-  private var ultimaImagem: CVPixelBuffer?
+  /// Último quadro processado, com o mesmo `t` que foi para o núcleo TS.
+  private var ultimoQuadro: (imagem: CVPixelBuffer, t: Double)?
 
   func prepararSeNecessario() throws {
     orientacao = nil
@@ -48,6 +49,7 @@ final class ProcessadorQuadro {
   }
 
   func processar(_ entrada: EntradaQuadro) throws -> [String: Any] {
+    let inicio = ProcessInfo.processInfo.systemUptime
     guard let detector else { throw ErroMedicao.semDetector }
     let larguraNativa = CVPixelBufferGetWidth(entrada.imagem)
     let alturaNativa = CVPixelBufferGetHeight(entrada.imagem)
@@ -81,7 +83,7 @@ final class ProcessadorQuadro {
     quadro["intrinsecos"] = intrinsecos.dicionario
 
     let imagem = try imagemEmPe(entrada.imagem, orientacao: orientacao, largura: largura, altura: altura)
-    ultimaImagem = imagem
+    ultimoQuadro = (imagem, entrada.timestamp * 1000)
 
     var timestampMs = Int(entrada.timestamp * 1000)
     if timestampMs <= ultimoTimestampMs { timestampMs = ultimoTimestampMs + 1 }
@@ -137,13 +139,42 @@ final class ProcessadorQuadro {
                                         meio: CGPoint(x: meio.x - CGFloat(largura) / 2, y: meio.y - CGFloat(altura) / 2),
                                         distancia: distancia)
     }
+    quadro["captura"] = Self.captura(entrada, orientacao: orientacao, inicio: inicio)
     return quadro
+  }
+
+  /// Como o quadro foi capturado, só para o diagnóstico do protótipo: nada daqui entra na medição.
+  private static func captura(_ entrada: EntradaQuadro, orientacao: Orientacao, inicio: TimeInterval) -> [String: Any] {
+    var captura: [String: Any] = ["orientacao": [orientacao.a, orientacao.b, orientacao.c, orientacao.d]]
+    if let formato = entrada.formato {
+      captura["formato"] = [
+        "largura": Int(formato.imageResolution.width),
+        "altura": Int(formato.imageResolution.height),
+        "quadrosPorSegundo": formato.framesPerSecond,
+        "camera": formato.captureDeviceType.rawValue,
+      ] as [String: Any]
+    }
+    if let profundidade = entrada.profundidade {
+      let mapa = profundidade.depthDataMap
+      let (largura, altura) = orientacao.tamanho(CVPixelBufferGetWidth(mapa), CVPixelBufferGetHeight(mapa))
+      captura["instanteMapa"] = entrada.instanteProfundidade * 1000
+      captura["mapaFiltrado"] = profundidade.isDepthDataFiltered
+      captura["mapaCalibrado"] = profundidade.cameraCalibrationData != nil
+      captura["mapaLargura"] = largura
+      captura["mapaAltura"] = altura
+      if let referencia = profundidade.cameraCalibrationData?.intrinsicMatrixReferenceDimensions {
+        captura["larguraReferencia"] = Double(referencia.width)
+        captura["alturaReferencia"] = Double(referencia.height)
+      }
+    }
+    captura["processamentoMs"] = (ProcessInfo.processInfo.systemUptime - inicio) * 1000
+    return captura
   }
 
   /// Grava o último quadro em pé como JPEG nos caches do app.
   func salvarUltimoQuadro() throws -> [String: Any]? {
-    guard let ultimaImagem else { return nil }
-    let imagem = CIImage(cvPixelBuffer: ultimaImagem)
+    guard let (buffer, t) = ultimoQuadro else { return nil }
+    let imagem = CIImage(cvPixelBuffer: buffer)
     guard let jpeg = contextoCI.jpegRepresentation(of: imagem, colorSpace: espacoCor, options: [:]) else {
       throw ErroMedicao.falhaImagem
     }
@@ -152,8 +183,9 @@ final class ProcessadorQuadro {
     try jpeg.write(to: arquivo)
     return [
       "uri": arquivo.absoluteString,
-      "largura": CVPixelBufferGetWidth(ultimaImagem),
-      "altura": CVPixelBufferGetHeight(ultimaImagem),
+      "largura": CVPixelBufferGetWidth(buffer),
+      "altura": CVPixelBufferGetHeight(buffer),
+      "t": t,
     ]
   }
 

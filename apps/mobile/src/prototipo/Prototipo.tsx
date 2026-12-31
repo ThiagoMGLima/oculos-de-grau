@@ -15,6 +15,8 @@ import {
   View,
 } from 'react-native';
 
+import { OvalGuia } from '@/demo/componentes/oval-guia';
+
 import {
   alinhamentoDoMapa,
   amostrarAlinhamento,
@@ -28,35 +30,17 @@ import {
   type Disponibilidade,
   type EstadoSessao,
   type MedicaoViewRef,
-  type Problema,
-  type MetodoEscala,
   type Ponto2D,
   type QuadroBruto,
   type QuadroSalvo,
   type ResultadoSessao,
   type Sessao,
 } from '../../modules/medicao';
+import { Botao, estilos, instrucaoPara, NOME_METODO } from './comum';
 import { formatarMm, montarRegistro } from './registro';
+import TelaSerie from './TelaSerie';
 
-const MENSAGENS: Record<Problema, string> = {
-  sem_rosto: 'Posicione o rosto na tela',
-  rosto_virado: 'Olhe reto para a câmera, sem inclinar a cabeça',
-  olhos_fechados: 'Mantenha os olhos abertos',
-  iris_encoberta: 'Abra mais os olhos',
-  muito_perto: 'Afaste um pouco o celular',
-  muito_longe: 'Aproxime um pouco o celular',
-  pouca_luz: 'Procure um lugar mais iluminado',
-  luz_demais: 'Evite luz forte direto no rosto',
-  fora_do_centro: 'Centralize o rosto na tela',
-};
-
-const NOME_METODO: Record<MetodoEscala, string> = {
-  iris: 'Escala pela íris',
-  profundidade: 'Escala pelos olhos do ARKit',
-  mapa: 'Escala pelo mapa de profundidade',
-};
-
-type Tela = 'inicio' | 'medindo' | 'resultado' | 'aparelho';
+type Tela = 'inicio' | 'medindo' | 'resultado' | 'aparelho' | 'serie';
 
 export default function Prototipo() {
   const [tela, setTela] = useState<Tela>('inicio');
@@ -81,6 +65,8 @@ export default function Prototipo() {
 
   if (tela === 'aparelho') return <TelaAparelho aoFechar={() => setTela('inicio')} />;
 
+  if (tela === 'serie') return <TelaSerie aoFechar={() => setTela('inicio')} />;
+
   if (tela === 'resultado') {
     return <TelaResultado resultado={resultado} aoMedirDeNovo={() => setTela('medindo')} />;
   }
@@ -89,7 +75,7 @@ export default function Prototipo() {
     <View style={[estilos.tela, estilos.centro]}>
       <Text style={estilos.titulo}>Medição (protótipo)</Text>
       <Text style={estilos.texto}>
-        Tire os óculos, fique num lugar bem iluminado, segure o celular na altura dos olhos, a uns 40 cm, e olhe
+        Tire os óculos, fique num lugar bem iluminado, segure o celular na altura dos olhos, a 30 cm, e olhe
         para a lente da câmera, não para a sua imagem.
       </Text>
       {disponibilidade && !disponibilidade.profundidade && (
@@ -107,6 +93,12 @@ export default function Prototipo() {
         <>
           <Botao titulo="Começar" desativado={!disponibilidade?.profundidade} aoTocar={() => setTela('medindo')} />
           <Botao
+            titulo="Série de medições"
+            desativado={!disponibilidade?.profundidade}
+            aoTocar={() => setTela('serie')}
+            secundario
+          />
+          <Botao
             titulo="Conferir aparelho"
             desativado={!disponibilidade?.profundidade}
             aoTocar={() => setTela('aparelho')}
@@ -116,6 +108,30 @@ export default function Prototipo() {
       )}
     </View>
   );
+}
+
+/**
+ * Acha os números do quadro de uma foto. A câmera não para enquanto a foto é gravada:
+ * o último quadro recebido pode ser outro, e a régua leria a foto de um com a
+ * profundidade do outro.
+ */
+function useQuadrosRecentes() {
+  const recentes = useRef<QuadroBruto[]>([]);
+  const [acoes] = useState(() => ({
+    guardar(quadro: QuadroBruto) {
+      recentes.current = [...recentes.current.slice(-14), quadro];
+    },
+    async daFoto({ t }: QuadroSalvo): Promise<QuadroBruto | null> {
+      // Os números do quadro podem chegar um pouco depois da foto.
+      for (let tentativa = 0; tentativa < 20; tentativa++) {
+        const quadro = recentes.current.find((q) => q.t === t);
+        if (quadro) return quadro;
+        await new Promise((pronto) => setTimeout(pronto, 50));
+      }
+      return null;
+    },
+  }));
+  return acoes;
 }
 
 function TelaMedicao({
@@ -129,14 +145,16 @@ function TelaMedicao({
     criarSessao({ ...PARAMETROS_PADRAO, escalaConferida: aparelhoConferido(Device.modelName) }),
   );
   const camera = useRef<MedicaoViewRef>(null);
-  const ultimoQuadro = useRef<QuadroBruto | null>(null);
+  const recentes = useQuadrosRecentes();
   const concluiu = useRef(false);
+  const [quadro, setQuadro] = useState<QuadroBruto | null>(null);
   const [estado, setEstado] = useState<EstadoSessao | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [conferencia, setConferencia] = useState<{ foto: QuadroSalvo; quadro: QuadroBruto } | null>(null);
 
   const aoQuadro = (quadro: QuadroBruto) => {
-    ultimoQuadro.current = quadro;
+    recentes.guardar(quadro);
+    setQuadro(quadro);
     const novo = sessao.current.adicionar(quadro);
     setEstado(novo);
     if (novo.concluida && !concluiu.current) {
@@ -146,8 +164,11 @@ function TelaMedicao({
   };
 
   const conferir = async () => {
+    setErro(null);
     const foto = await camera.current?.salvarQuadro();
-    if (foto && ultimoQuadro.current) setConferencia({ foto, quadro: ultimoQuadro.current });
+    const daFoto = foto && (await recentes.daFoto(foto));
+    if (daFoto) setConferencia({ foto, quadro: daFoto });
+    else setErro('A foto não saiu. Toque de novo em "Conferir quadro".');
   };
 
   if (conferencia) {
@@ -158,9 +179,10 @@ function TelaMedicao({
   return (
     <View style={estilos.tela}>
       <MedicaoView ref={camera} ativa style={StyleSheet.absoluteFill} onQuadro={aoQuadro} onErro={setErro} />
+      <OvalGuia quadro={quadro} cor={estado && !problema ? '#5fd39b' : '#fff'} />
       <View style={estilos.painel}>
         <Text style={estilos.instrucao}>
-          {erro ?? (problema ? MENSAGENS[problema] : estado ? 'Mantenha a posição…' : 'Preparando a câmera…')}
+          {erro ?? (estado ? instrucaoPara(problema, quadro) : 'Preparando a câmera…')}
         </Text>
         <View style={estilos.barra}>
           <View style={[estilos.progresso, { width: `${Math.round((estado?.progresso ?? 0) * 100)}%` }]} />
@@ -182,14 +204,14 @@ function TelaMedicao({
 function TelaAparelho({ aoFechar }: { aoFechar: () => void }) {
   const amostras = useRef<AmostraAlinhamento[]>([]);
   const camera = useRef<MedicaoViewRef>(null);
-  const ultimoQuadro = useRef<QuadroBruto | null>(null);
+  const recentes = useQuadrosRecentes();
   const [gabarito, setGabarito] = useState<{ foto: QuadroSalvo; quadro: QuadroBruto } | null>(null);
   const [quadro, setQuadro] = useState<QuadroBruto | null>(null);
   const [conferencia, setConferencia] = useState<ReturnType<typeof alinhamentoDoMapa> | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
   const aoQuadro = (q: QuadroBruto) => {
-    ultimoQuadro.current = q;
+    recentes.guardar(q);
     const amostra = amostrarAlinhamento(q, PARAMETROS_PADRAO);
     if (!amostra) return;
     amostras.current.push(amostra);
@@ -198,8 +220,11 @@ function TelaAparelho({ aoFechar }: { aoFechar: () => void }) {
   };
 
   const fotografar = async () => {
+    setErro(null);
     const foto = await camera.current?.salvarQuadro();
-    if (foto && ultimoQuadro.current) setGabarito({ foto, quadro: ultimoQuadro.current });
+    const daFoto = foto && (await recentes.daFoto(foto));
+    if (daFoto) setGabarito({ foto, quadro: daFoto });
+    else setErro('A foto não saiu. Toque de novo em "Foto do gabarito".');
   };
 
   const recomecar = () => {
@@ -287,12 +312,12 @@ function TelaConferencia({
           <View pointerEvents="none" style={StyleSheet.absoluteFill}>
             <Image source={{ uri: foto.uri }} style={StyleSheet.absoluteFill} />
             {marcas.map(({ rotulo, p, cor }) => (
-              <View key={rotulo} style={[estilos.marca, { left: p.x * escala - 4, top: p.y * escala - 4, backgroundColor: cor }]}>
-                <Text style={[estilos.rotuloMarca, { color: cor }]}>{rotulo}</Text>
+              <View key={rotulo} style={[estilosFoto.marca, { left: p.x * escala - 4, top: p.y * escala - 4, backgroundColor: cor }]}>
+                <Text style={[estilosFoto.rotuloMarca, { color: cor }]}>{rotulo}</Text>
               </View>
             ))}
             {toques.map((p, i) => (
-              <View key={i} style={[estilos.toque, { left: p.x * escala - 1, top: p.y * escala - 1 }]} />
+              <View key={i} style={[estilosFoto.toque, { left: p.x * escala - 1, top: p.y * escala - 1 }]} />
             ))}
           </View>
         </Pressable>
@@ -366,49 +391,7 @@ function TelaResultado({ resultado, aoMedirDeNovo }: { resultado: ResultadoSessa
   );
 }
 
-function Botao({
-  titulo,
-  aoTocar,
-  desativado,
-  secundario,
-}: {
-  titulo: string;
-  aoTocar: () => void;
-  desativado?: boolean;
-  secundario?: boolean;
-}) {
-  return (
-    <Pressable
-      onPress={aoTocar}
-      disabled={desativado}
-      style={[estilos.botao, secundario && estilos.botaoSecundario, desativado && { opacity: 0.4 }]}
-    >
-      <Text style={[estilos.textoBotao, secundario && { color: '#1e88e5' }]}>{titulo}</Text>
-    </Pressable>
-  );
-}
-
-const estilos = StyleSheet.create({
-  tela: { flex: 1, backgroundColor: '#fff' },
-  centro: { justifyContent: 'center', padding: 24, gap: 16 },
-  conteudo: { padding: 24, paddingTop: 64, gap: 12 },
-  titulo: { fontSize: 28, fontWeight: '700' },
-  subtitulo: { fontSize: 18, fontWeight: '600', marginTop: 8 },
-  texto: { fontSize: 16, lineHeight: 22 },
-  detalhe: { fontSize: 14, color: '#555' },
-  detalheClaro: { fontSize: 13, color: '#ddd', textAlign: 'center' },
-  alerta: { fontSize: 15, color: '#b71c1c' },
-  painel: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: 24, paddingBottom: 40, gap: 12, backgroundColor: 'rgba(0,0,0,0.6)' },
-  instrucao: { color: '#fff', fontSize: 20, fontWeight: '600', textAlign: 'center' },
-  barra: { height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.3)', overflow: 'hidden' },
-  progresso: { height: 8, backgroundColor: '#4caf50' },
-  linha: { flexDirection: 'row', gap: 12, justifyContent: 'space-between' },
-  botao: { backgroundColor: '#1e88e5', paddingVertical: 14, paddingHorizontal: 20, borderRadius: 10, alignItems: 'center', flexGrow: 1 },
-  botaoSecundario: { backgroundColor: '#fff' },
-  textoBotao: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  cartao: { padding: 16, borderRadius: 10, backgroundColor: '#f2f4f7', gap: 4 },
-  campo: { borderWidth: 1, borderColor: '#ccc', borderRadius: 8, padding: 12, fontSize: 16 },
-  metade: { flex: 1 },
+const estilosFoto = StyleSheet.create({
   toque: { position: 'absolute', width: 2, height: 2, borderRadius: 1, backgroundColor: '#ffeb3b' },
   marca: { position: 'absolute', width: 8, height: 8, borderRadius: 4 },
   rotuloMarca: { position: 'absolute', top: 10, left: -6, fontSize: 12, fontWeight: '700' },

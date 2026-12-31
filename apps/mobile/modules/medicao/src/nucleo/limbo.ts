@@ -51,8 +51,15 @@ const DIRECOES = [1, -1].map((lado) =>
   })),
 );
 
-/** O quadro com as pupilas e o contorno das íris refeitos na resolução da câmera; null se a borda não aparece bem. */
-export function refinarPupilas(quadro: QuadroBruto): { quadro: QuadroBruto; diametroPx: number } | null {
+export type Limbos = { od: Limbo; oe: Limbo };
+
+/**
+ * O quadro com as pupilas e o contorno das íris refeitos na resolução da câmera;
+ * null se a borda não aparece bem. `limbos` leva a qualidade do ajuste, para o diagnóstico.
+ */
+export function refinarPupilas(
+  quadro: QuadroBruto,
+): { quadro: QuadroBruto; diametroPx: number; limbos: Limbos } | null {
   const { rosto, recortes } = quadro;
   if (!rosto || !recortes) return null;
   const inicio = (centro: Ponto2D, contorno: readonly Ponto2D[]) => ({
@@ -82,6 +89,7 @@ export function refinarPupilas(quadro: QuadroBruto): { quadro: QuadroBruto; diam
       },
     },
     diametroPx: limbos.od.raio + limbos.oe.raio,
+    limbos,
   };
 }
 
@@ -95,7 +103,7 @@ type Inicio = { centro: Ponto2D; raio: number };
 export function ajustarLimbos(
   recortes: { od: RecorteOlho; oe: RecorteOlho },
   inicio: { od: Inicio; oe: Inicio },
-): { od: Limbo; oe: Limbo } | null {
+): Limbos | null {
   const ajustar = (olho: 'od' | 'oe', raioFixo?: number) =>
     ajustarLimbo(recortes[olho], inicio[olho].centro, inicio[olho].raio, raioFixo);
   let od = ajustar('od');

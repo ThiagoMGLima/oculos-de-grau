@@ -59,11 +59,12 @@ describe('alinhamento entre o mapa e a imagem', () => {
 describe('régua do gabarito', () => {
   /** Duas marcas a 80 mm uma da outra na testa (pele plana do rosto sintético), com a cabeça virada. */
   const gabarito = (guinada: number) => {
-    const quadro = rostoSintetico({ comMapa: true, guinada, pupilaAoCentroRotacao: 0, palpebraAFrente: 0 });
+    const distancia = 300;
+    const quadro = rostoSintetico({ comMapa: true, distancia, guinada, pupilaAoCentroRotacao: 0, palpebraAFrente: 0 });
     const g = (guinada * Math.PI) / 180;
     const { fx, fy, cx, cy } = INTRINSECOS_TESTE;
     const [a, b] = [-40, 40].map((x) => {
-      const z = 400 + x * Math.sin(g);
+      const z = distancia + x * Math.sin(g);
       return { x: cx + (fx * x * Math.cos(g)) / z, y: cy - (fy * 30) / z };
     });
     return { quadro, a, b };

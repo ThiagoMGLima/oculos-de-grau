@@ -32,6 +32,14 @@ export function estimarDistancia(
 }
 
 /**
+ * A que distância está o rosto, para orientar a pessoa e para saber se ela mudou o
+ * celular de posição: pelo sensor quando existe, senão pela íris.
+ */
+export function distanciaDoRosto(quadro: QuadroBruto, parametros: Parametros): number | null {
+  return estimarDistancia(quadro, 'profundidade', parametros) ?? estimarDistancia(quadro, 'iris', parametros);
+}
+
+/**
  * Medidas de longe de um quadro, em mm.
  *
  * Durante a medição o cliente olha para a câmera, então cada pupila está na reta

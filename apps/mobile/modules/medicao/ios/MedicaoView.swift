@@ -20,6 +20,8 @@ class MedicaoView: ExpoView, ARSessionDelegate {
   private var ultimoErro: String?
   /// Instante do último quadro que trouxe leitura do sensor de profundidade.
   private var ultimaProfundidade: TimeInterval = 0
+  /// Formato de vídeo pedido ao ARKit, para o diagnóstico.
+  private var formato: ARConfiguration.VideoFormat?
 
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
@@ -63,13 +65,14 @@ class MedicaoView: ExpoView, ARSessionDelegate {
     let configuracao = ARFaceTrackingConfiguration()
     configuracao.maximumNumberOfTrackedFaces = 1
     configuracao.isLightEstimationEnabled = false
-    // A maior resolução disponível: a íris tem só ~30 px de diâmetro a 40 cm.
+    // A maior resolução disponível: a íris tem só ~40 px de diâmetro a 30 cm.
     if let formato = ARFaceTrackingConfiguration.supportedVideoFormats.max(by: {
       $0.imageResolution.width * $0.imageResolution.height
         < $1.imageResolution.width * $1.imageResolution.height
     }) {
       configuracao.videoFormat = formato
     }
+    formato = configuracao.videoFormat
     ultimoErro = nil
     ultimaProfundidade = 0
     arView.session.run(configuracao, options: [.resetTracking, .removeExistingAnchors])
@@ -78,17 +81,16 @@ class MedicaoView: ExpoView, ARSessionDelegate {
   // MARK: ARSessionDelegate (main thread)
 
   func session(_ session: ARSession, didUpdate frame: ARFrame) {
-    guard ativa, !ocupado else { return }
+    guard ativa else { return }
     // O sensor de profundidade lê menos vezes por segundo que a câmera: só
     // interessam os quadros em que os dois leram juntos. Se ele parar de
-    // responder por 1 s, a medição segue sem o mapa.
-    if frame.capturedDepthData != nil {
-      ultimaProfundidade = frame.timestamp
-    } else if frame.timestamp - ultimaProfundidade < 1 {
-      return
-    }
+    // responder por 1 s, a medição segue sem o mapa. As leituras contam mesmo com
+    // o processador ocupado: senão, num aparelho lento, o sensor pareceria parado.
+    let temProfundidade = frame.capturedDepthData != nil
+    if temProfundidade { ultimaProfundidade = frame.timestamp }
+    guard !ocupado, temProfundidade || frame.timestamp - ultimaProfundidade >= 1 else { return }
     // Copia só os valores necessários; o ARFrame não é retido.
-    let entrada = EntradaQuadro(frame: frame)
+    let entrada = EntradaQuadro(frame: frame, formato: formato)
     ocupado = true
     fila.async { [weak self] in
       guard let self else { return }
@@ -133,13 +135,18 @@ struct EntradaQuadro {
   let rosto: RostoARKit?
   /// Mapa do TrueDepth, na mesma orientação da `imagem`.
   let profundidade: AVDepthData?
+  /// Só para o diagnóstico: o mapa pode ser de um instante diferente do da `imagem`.
+  let instanteProfundidade: TimeInterval
+  let formato: ARConfiguration.VideoFormat?
 
-  init(frame: ARFrame) {
+  init(frame: ARFrame, formato: ARConfiguration.VideoFormat?) {
     imagem = frame.capturedImage
     timestamp = frame.timestamp
     intrinsecos = frame.camera.intrinsics
     camera = frame.camera.transform
     profundidade = frame.capturedDepthData
+    instanteProfundidade = frame.capturedDepthDataTimestamp
+    self.formato = formato
     let ancora = frame.anchors
       .compactMap { $0 as? ARFaceAnchor }
       .first(where: { $0.isTracked })

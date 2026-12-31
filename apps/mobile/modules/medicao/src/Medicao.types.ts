@@ -5,11 +5,17 @@ import type { QuadroBruto } from './nucleo/tipos';
 export type Disponibilidade = {
   /** Permissão da câmera concedida. */
   camera: boolean;
-  /** Sensor de profundidade do Face ID (ARKit). */
+  /** Sensor de profundidade do Face ID. O ARKit acompanha o rosto também em iPhones sem ele, como o SE. */
   profundidade: boolean;
 };
 
-export type QuadroSalvo = { uri: string; largura: number; altura: number };
+export type QuadroSalvo = {
+  uri: string;
+  largura: number;
+  altura: number;
+  /** O `t` do quadro de onde saiu a foto, para achar os números dele. Ausente na web. */
+  t?: number;
+};
 
 export type EtapaAbertura = 'camera' | 'analise' | 'analise_lenta';
 

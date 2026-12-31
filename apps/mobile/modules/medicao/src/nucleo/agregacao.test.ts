@@ -56,6 +56,19 @@ describe('agregar', () => {
     expect(r.confianca).toBe('alta');
   });
 
+  it('meio do nariz tremendo: a DP nem mexe, mas a confiança cai', () => {
+    const tremendo = (amplitude: number) =>
+      Array.from({ length: 30 }, (_, i): MedidaQuadro => {
+        const x = ruido(i, amplitude);
+        return { dnpOD: 31 + x, dnpOE: 32 - x, dp: 63, distancia: 300 };
+      });
+    const instavel = agregar(tremendo(2.5), 'mapa', CONFERIDO)!;
+    expect(instavel.dispersaoDp).toBeCloseTo(0);
+    expect(instavel.dispersaoDnp).toBeGreaterThan(1);
+    expect(instavel.confianca).toBe('baixa');
+    expect(agregar(tremendo(0.3), 'mapa', CONFERIDO)!.confianca).toBe('alta');
+  });
+
   it('confiança cai com a dispersão', () => {
     const conf = (amplitude: number) =>
       agregar(medidas(30, { dnpOD: 31, dnpOE: 32 }, amplitude), 'mapa', CONFERIDO)!

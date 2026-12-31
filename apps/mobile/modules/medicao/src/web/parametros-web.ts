@@ -10,8 +10,10 @@ export const PARAMETROS_WEB: Parametros = {
   anguloMaximoGraus: 8,
   // A arfagem estimada pelo modelo no navegador é a menos confiável dos três ângulos.
   arfagemMaximaGraus: 15,
-  distanciaMinimaMm: 250,
-  distanciaMaximaMm: 600,
+  // Os mesmos 30 cm, com folga para a distância focal estimada e para o oval menor das
+  // webcams, em que o rosto a 30 cm não caberia na tela (ver `ovalDoRosto`).
+  distanciaMinimaMm: 240,
+  distanciaMaximaMm: 360,
   // A prévia é cortada para caber na tela: com a tolerância nativa, o rosto
   // podia estar meio fora do oval e mesmo assim ser aceito.
   descentralizacaoMaxima: 0.1,

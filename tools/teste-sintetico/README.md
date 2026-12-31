@@ -15,7 +15,8 @@ ICT_FACEKIT=/caminho/ict-facekit ./preparar.sh
 node src/plano.cjs demo dados/demo.json          # 8 sessões, ~10 s
 node src/plano.cjs pop dados/pop.json            # 240 pessoas × 2, ~8 min
 node src/plano.cjs gui dados/gui.json 9          # 24 pessoas × 9 guinadas, ~3 min
-node src/plano.cjs iphone dados/iphone.json      # 240 pessoas × 2 como o iPhone vê, com mapa de profundidade, ~5 min
+node src/plano.cjs iphone dados/iphone.json      # 240 pessoas × 2 como o iPhone vê, com mapa de profundidade, a 27,5–32,5 cm, ~5 min
+DIST=375,425 node src/plano.cjs iphone dados/d40.json  # o mesmo, a outra distância (mm)
 
 # plano, saída, navegadores em paralelo, quadros por sessão, [pasta para fotos]
 node src/rodar.cjs dados/pop.json dados/pop.jsonl 4 18
@@ -95,6 +96,15 @@ Entre colchetes, o intervalo de 95%, contando pessoas e não tentativas. Repetir
 - **"Conferir aparelho"**, em 60 pessoas: com o mapa alinhado, 60 de 60 deram "alinhado"; com o mapa 5% mais aberto, 0 de 60. Com 3%, ainda acusa 53 de 60. Com 1%, passa em 58 de 60: não serve para erro pequeno.
 - **Guinada:** limitar a 3° ou 1,5° em vez de 5° não muda a precisão (DNP a ±0,5 mm em 77%, 77% e 78%), nem se o ARKit ler a guinada 30% menor.
 - **Distância:** sem diferença entre 32 e 48 cm.
+
+**30 cm contra 40 cm** (31/12/2026, quando o app passou a pedir 30 cm): as mesmas 240 pessoas e cenas, com 2 tentativas em cada distância. Os outros resultados desta página são de antes, com as pessoas entre 34 e 46 cm.
+
+| Distância | Aceitas | DP viés ± σ | DP a ±1 mm | DNP a ±0,5 mm | DNP a ±1 mm | Repetir na mesma pessoa (σ da DP) |
+|---|---|---|---|---|---|---|
+| 27,5 a 32,5 cm | 251 | 0,13 ± 0,48 | 96% [92–98] | 73% [66–79] | 97% [94–99] | 0,43 mm |
+| 37,5 a 42,5 cm | 267 | 0,08 ± 0,42 | 97% [94–99] | 77% [71–83] | 98% [95–99] | 0,45 mm |
+
+A escala do sensor erra aqui a mesma fração nas duas distâncias; no iPhone isso ainda não foi medido.
 
 ### Plano `pop`: MediaPipe sozinho
 

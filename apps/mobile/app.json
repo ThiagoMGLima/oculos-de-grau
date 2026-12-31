@@ -10,7 +10,8 @@
       "supportsTablet": false,
       "bundleIdentifier": "br.com.oculos.app",
       "infoPlist": {
-        "NSCameraUsageDescription": "A câmera é usada para medir a distância entre as suas pupilas. As fotos do rosto não são guardadas."
+        "NSCameraUsageDescription": "A câmera é usada para medir a distância entre as suas pupilas. As fotos do rosto não são guardadas.",
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
