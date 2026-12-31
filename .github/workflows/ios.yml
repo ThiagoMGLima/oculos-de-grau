@@ -8,6 +8,7 @@ on:
     paths:
       - .github/workflows/ios.yml
       - apps/mobile/app.json
+      - apps/mobile/app.config.js
       - apps/mobile/package.json
       - apps/mobile/modules/*/expo-module.config.json
       - apps/mobile/modules/*/ios/**

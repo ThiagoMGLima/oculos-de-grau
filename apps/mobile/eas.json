@@ -8,16 +8,27 @@
       "node": "26.13.0",
       "pnpm": "12.30.1"
     },
-    "development": {
+    "teste": {
       "extends": "base",
+      "env": {
+        "APP_VARIANT": "teste"
+      }
+    },
+    "development": {
+      "extends": "teste",
       "developmentClient": true,
       "distribution": "internal",
       "autoIncrement": true
     },
     "preview": {
-      "extends": "base",
+      "extends": "teste",
       "distribution": "internal",
       "channel": "preview"
+    },
+    "testflight": {
+      "extends": "teste",
+      "distribution": "store",
+      "autoIncrement": true
     },
     "production": {
       "extends": "base",
@@ -26,6 +37,7 @@
     }
   },
   "submit": {
+    "testflight": {},
     "production": {}
   }
 }

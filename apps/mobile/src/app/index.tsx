@@ -1,12 +1,16 @@
+import Constants from 'expo-constants';
 import { Stack, router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { IlustracaoArmacao } from '@/demo/componentes/ilustracao-armacao';
-import { Cartao, EtiquetasOtica, Tela, estilos as base } from '@/demo/componentes/ui';
+import { Botao, Cartao, EtiquetasOtica, Tela, estilos as base } from '@/demo/componentes/ui';
 import { armacoesDaOtica, OTICAS } from '@/demo/dados';
 import { useDemo } from '@/demo/estado';
 import { formatarPreco } from '@/demo/regras';
 import { cores, espaco, raio } from '@/demo/tema';
+
+/** Definido no app.config.js: na versão de teste, a tela inicial leva ao protótipo de medição. */
+const VERSAO_DE_TESTE = Constants.expoConfig?.extra?.versaoDeTeste === true;
 
 /** Começo da jornada: o cliente escolhe a ótica e só depois a armação, dentro dela. */
 export default function Oticas() {
@@ -60,6 +64,10 @@ export default function Oticas() {
           </Cartao>
         );
       })}
+
+      {VERSAO_DE_TESTE && (
+        <Botao titulo="Protótipo de medição" variante="secundario" onPress={() => router.push('/prototipo')} />
+      )}
 
       <Text style={[base.pequeno, { textAlign: 'center' }]}>
         Demonstração · óticas, marcas e preços são exemplos

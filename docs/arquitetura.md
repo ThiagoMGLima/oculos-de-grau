@@ -109,6 +109,8 @@ São quatro etapas, nesta ordem. Uma etapa só começa quando a anterior passa: 
 
 Um erro de escala ou de alinhamento se repete igual em todos os quadros. A medição parece ótima e sai errada, e nenhuma checagem do app percebe. Por isso cada modelo é conferido uma vez, e de novo depois de uma atualização grande do iOS.
 
+Usa a versão de teste do app ("EyeIA teste", `br.com.oculos.app.teste`), que sai dos perfis `preview` e `testflight` do EAS ou de `pnpm ios` num Mac. Só nela a tela inicial tem o botão "Protótipo de medição".
+
 1. *Mapa alinhado com a imagem.* No protótipo, "Conferir aparelho": olhar para a lente e levar o celular de um lado ao outro. Fazer 3 vezes ("Recomeçar" entre elas). Passa se as 3 derem "Mapa alinhado" (desvio até 2%).
 2. *Escala com gabarito.* Imprimir `tools/teste-precisao/gabarito.pdf` (duas cruzes a 80 mm, com a ficha para anotar) em papel fosco e tamanho real, colar num cartão rígido e medir a distância com paquímetro. Encostar o cartão na testa, logo acima das sobrancelhas. Na mesma tela, tocar em "Foto do gabarito", ampliar a foto e tocar nas duas cruzes. Fazer 5 fotos a 35, 5 a 40 e 5 a 45 cm.
    - Passa se o erro médio ficar até 0,5% (0,4 mm em 80 mm) em cada distância. Na DP, 0,5% são ~0,3 mm.
