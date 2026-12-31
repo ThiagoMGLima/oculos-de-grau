@@ -24,7 +24,7 @@ const TOM_CONFIANCA = { alta: 'sucesso', media: 'primario', baixa: 'alerta' } as
 const TEXTO_REPETIR: Record<MotivoRepetir, { motivo: string; dica: string }> = {
   sem_leitura: {
     motivo: 'O sensor do Face ID não conseguiu ler bem o seu rosto.',
-    dica: 'Passe um pano na parte de cima da tela, onde fica a câmera, saia do sol direto e segure o celular a 30 cm do rosto.',
+    dica: 'Passe um pano na parte de cima da tela, onde fica a câmera, saia do sol direto e segure o celular a uns 30 cm do rosto.',
   },
   sensor_duvidoso: {
     motivo: 'O sensor do seu celular passou dados que não batem, e a medida não seria confiável.',
@@ -115,9 +115,9 @@ export default function TelaMedir() {
           ['👓', 'Tire os óculos', 'A armação atrapalha a câmera de ver as pupilas.'],
           ['💡', 'Fique num lugar iluminado', 'De frente para a luz, sem sombra no rosto.'],
           ['📱', 'Celular na altura dos olhos', 'Deixe a lente de frente para os olhos.'],
-          ['📏', 'A 30 cm do rosto', 'É o comprimento de uma folha A4. A tela avisa quando chegar perto ou longe demais.'],
+          ['📏', 'A uns 30 cm do rosto', 'É o comprimento de uma folha A4. Não precisa ser exato: a tela avisa se for preciso ajustar.'],
           ['👀', 'Olhe para a lente da câmera', 'Para a lente, não para a sua imagem na tela.'],
-          ['🔁', 'São 3 medições rápidas', 'Fique parado em cada uma. Entre elas, abaixe o celular até o peito e traga de volta.'],
+          ['⏱️', 'Leva poucos segundos', 'Fique parado até a barra completar. É uma medição só.'],
         ].map(([icone, titulo, texto]) => (
           <Cartao key={titulo} style={{ flexDirection: 'row', alignItems: 'center', gap: espaco.lg }}>
             <Text style={{ fontSize: 30 }}>{icone}</Text>
@@ -200,6 +200,12 @@ export default function TelaMedir() {
               </Aviso>
             )}
           </Cartao>
+        )}
+        {resultado?.narizPelaImagem && (
+          <Aviso>
+            Nesta medição, a divisão entre os dois olhos pode errar cerca de 1 mm. Confirme a DNP de cada olho numa
+            ótica antes de encomendar as lentes.
+          </Aviso>
         )}
         {resultado?.confianca === 'baixa' && (
           // Só acontece pela íris: com o sensor, confiança baixa pede para repetir.

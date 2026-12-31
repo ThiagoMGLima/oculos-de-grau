@@ -122,7 +122,6 @@ function TesteNavegador() {
     };
     return (
       <CameraMedicao
-        umaRodada
         aoConcluir={aoConcluir}
         aoCancelar={() => setFase({ tipo: 'pronto', cadastro: fase.cadastro, feitas: fase.feitas })}
       />
@@ -155,7 +154,7 @@ function TesteNavegador() {
         <Cartao>
           <Text style={[base.corpo, base.forte]}>Antes de cada medição</Text>
           <Text style={base.corpo}>
-            {'• Participante sem óculos, de frente para a luz.\n• O próprio participante segura o celular na altura dos olhos, a 30 cm: o rosto do tamanho do oval.\n• Olhar para a câmera e ficar parado até completar.'}
+            {'• Participante sem óculos, de frente para a luz.\n• O próprio participante segura o celular na altura dos olhos, a uns 30 cm, com o rosto no oval.\n• Olhar para a câmera e ficar parado até completar.'}
           </Text>
         </Cartao>
         <Paragrafo suave>

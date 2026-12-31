@@ -27,13 +27,17 @@ export type Parametros = {
   anguloMaximoGraus: number;
   /**
    * Limite de arfagem (cabeça para cima ou para baixo). Separado porque pesa
-   * pouco na DNP, que é horizontal, enquanto a guinada distorce OD × OE.
+   * pouco na DNP, que é horizontal, enquanto a guinada distorce OD × OE. No teste
+   * sintético, 10° dão a mesma precisão que 5° e recusam menos da metade das pessoas.
    */
   arfagemMaximaGraus: number;
   aberturaMinimaOlho: number;
   /** Distância pedida, do celular às pupilas. O oval da tela é do tamanho de um rosto a esta distância (guia.ts). */
   distanciaAlvoMm: number;
-  /** Faixa aceita em volta do alvo: estreita, para as medições se compararem, mas com folga para o balanço da mão. */
+  /**
+   * Faixa aceita em volta do alvo. É larga de propósito: no teste sintético a
+   * precisão é a mesma de 28 a 48 cm, e acertar uma distância exata cansa.
+   */
   distanciaMinimaMm: number;
   distanciaMaximaMm: number;
   luminanciaMinima: number;
@@ -43,12 +47,22 @@ export type Parametros = {
   /**
    * Tempo que o rosto precisa ficar bem posicionado antes de os quadros
    * contarem, em ms. Evita medir enquanto a pessoa ainda se ajeita; volta a
-   * valer sempre que algum quadro falha nas checagens.
+   * valer depois de uma falha que dure `falhaCurtaMs`.
    */
   preparoMs: number;
+  /** Uma falha mais curta que isto (piscada, tremida, quadro perdido) só pausa a contagem, em ms. */
+  falhaCurtaMs: number;
 
   // Agregação
   quadrosAlvo: number;
+  /**
+   * Diferença máxima, em mm, entre o começo, o meio e o fim dos últimos
+   * `quadrosAlvo` quadros, na DP e em cada DNP. Enquanto passar disso, a medição
+   * continua sozinha com quadros novos. Rever com a variação medida no iPhone.
+   */
+  limiteEntrePartesMm: number;
+  /** Quadros medidos antes de desistir de as partes concordarem: a medida sai com confiança baixa. */
+  quadrosMaximos: number;
   /** Com menos quadros que isto, a confiança é baixa. */
   quadrosMinimos: number;
   /**
@@ -74,21 +88,12 @@ export type Parametros = {
   dispersaoAltaMm: number;
   dispersaoMediaMm: number;
   fracaoDescarteMaxima: number;
-
-  // Rodadas (ver rodadas.ts)
-  /** Quantas rodadas precisam concordar para a medida valer. */
-  rodadasAlvo: number;
-  /** Teto de rodadas numa medição, contando as que saíram ruins ou discordaram. */
-  rodadasMaximas: number;
   /**
-   * Diferença máxima, em mm, entre a maior e a menor DP (e cada DNP) das rodadas
-   * que concordam. No teste sintético, repetir a medida na mesma pessoa varia a DP
-   * em 0,46 mm (σ), e três rodadas normais ficam dentro de 3,3 σ = 1,5 mm em 95%
-   * das vezes. Rever com a variação medida no iPhone.
+   * Quanto o meio do nariz lido no mapa pode se afastar do visto na imagem, em mm.
+   * Passando disso, a DNP sai pela imagem. No teste sintético, o ponto da imagem
+   * erra 0,65 mm (σ); no iPhone 13, o mapa saiu mais de 2 mm para o lado.
    */
-  limiteEntreRodadasMm: number;
-  /** Espera máxima para a pessoa mudar o celular de posição entre as rodadas, em ms; depois disso, segue assim mesmo. */
-  reposicaoMaximaMs: number;
+  diferencaNarizMaximaMm: number;
 
   // Sensor de profundidade
   /**
@@ -109,17 +114,20 @@ export const PARAMETROS_PADRAO: Parametros = {
   ponteAFrenteDasPupilasMm: 12,
 
   anguloMaximoGraus: 5,
-  arfagemMaximaGraus: 5,
+  arfagemMaximaGraus: 10,
   aberturaMinimaOlho: 0.6,
   distanciaAlvoMm: 300,
-  distanciaMinimaMm: 275,
-  distanciaMaximaMm: 325,
+  distanciaMinimaMm: 280,
+  distanciaMaximaMm: 450,
   luminanciaMinima: 0.25,
   luminanciaMaxima: 0.85,
   descentralizacaoMaxima: 0.15,
-  preparoMs: 1500,
+  preparoMs: 700,
+  falhaCurtaMs: 500,
 
-  quadrosAlvo: 30,
+  quadrosAlvo: 45,
+  limiteEntrePartesMm: 1,
+  quadrosMaximos: 120,
   quadrosMinimos: 8,
   quadrosSemBordaMaximos: 90,
   exigirMapa: true,
@@ -130,11 +138,7 @@ export const PARAMETROS_PADRAO: Parametros = {
   dispersaoAltaMm: 0.5,
   dispersaoMediaMm: 1,
   fracaoDescarteMaxima: 0.3,
-
-  rodadasAlvo: 3,
-  rodadasMaximas: 5,
-  limiteEntreRodadasMm: 1.5,
-  reposicaoMaximaMs: 8000,
+  diferencaNarizMaximaMm: 1.5,
 
   escalaConferida: false,
   diferencaFocalMaxima: 0.01,

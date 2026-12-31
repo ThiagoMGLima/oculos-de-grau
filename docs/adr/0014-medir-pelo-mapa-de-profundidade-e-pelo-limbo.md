@@ -35,6 +35,8 @@ No teste sintético, nas mesmas 244 sessões, a DP a ±1 mm foi de 61% para 98%,
 
 ## Nota de 31/12/2026: três rodadas, por outro motivo
 
+> Substituída pela nota "uma captura só", no fim deste documento.
+
 No primeiro teste num iPhone, cada medição deu um valor. A compra passou a medir em 3 rodadas, com a pessoa mudando o celular de posição entre elas, e a recusar quando elas discordam (`nucleo/rodadas.ts`). A opção "medir em 2 ou 3 rajadas", acima, continua rejeitada para o que ela propunha: **as rodadas não pegam erro de escala**, que é igual em todas. Elas reduzem só a variação de uma medição para outra. A escala continua dependendo do gabarito, e a confiança alta, do aparelho conferido.
 
 - **Média, e não mediana:** com 3 valores, a média varia 0,58 σ e a mediana, 0,67 σ. O valor absurdo, que justificaria a mediana, já fica de fora pelo limite entre rodadas.
@@ -43,6 +45,8 @@ No primeiro teste num iPhone, cada medição deu um valor. A compra passou a med
 
 ## Nota de 31/12/2026: medir a 30 cm
 
+> A faixa estreita foi substituída pela nota "uma captura só", no fim deste documento. O alvo de 30 cm continua.
+
 O app passa a pedir 30 cm, com folga de 2,5 cm para o balanço da mão, em vez de aceitar de 30 a 50 cm. O oval da tela passa a ter o tamanho de um rosto médio a essa distância; antes ele tinha tamanho fixo, e a 30 cm cortava o rosto na boca.
 
 - **O ganho esperado é na repetição.** Com a faixa larga, cada medição saía de uma distância, e o que erra conforme a distância errava diferente em cada uma.
@@ -50,3 +54,20 @@ O app passa a pedir 30 cm, com folga de 2,5 cm para o balanço da mão, em vez d
 - **Há razões para os dois lados.** De perto, a íris aparece com ~40 px em vez de ~30, e o ruído do sensor é menor. Mas o que é fixo em milímetros (pálpebra, centro de rotação do olho, olhar fora da lente) pesa um terço a mais. O teste sintético supõe que a escala do sensor erra a mesma fração nas duas distâncias, o que só o iPhone pode dizer.
 - **O gabarito tem de ser conferido a 30 cm**, a distância em que se mede.
 - Para mudar, basta `distanciaAlvoMm` e a faixa em `parametros.ts`: o oval e os textos da câmera acompanham.
+
+## Nota de 31/12/2026: uma captura só, com margem de distância, e o nariz conferido
+
+No teste seguinte, num iPhone 13, a medição ficou cansativa: afastar e trazer o celular três vezes, e acertar 30 ± 2,5 cm. O EyeMeasure não pede nada disso. As rodadas saíram, e a faixa passou a ser de 28 a 45 cm.
+
+- **O que as rodadas compravam não era o que faltava.** Entre a medição de três rodadas e a de uma, a DP mudou 0,3 mm, o mesmo que o EyeMeasure variou entre duas leituras. O que sobrou é um desvio de ~1,6 mm, igual de uma vez para a outra, que repetir não corrige. São só duas medições: a série de 10 precisa confirmar.
+- **O que se perde:** a captura única não compara posições diferentes do celular. Na simulação, tirar a média de três rodadas baixava a variação da DP de 0,46 para 0,28 mm. Se a série no iPhone mostrar variação alta de uma medição para outra, a média volta a valer a pena, de um jeito que não canse.
+- **No lugar delas**, o app compara o começo, o meio e o fim da própria captura e continua sozinho enquanto não baterem.
+- **A faixa larga não custa precisão no teste sintético:** de 28 a 45 cm, a DP ficou a ±1 mm em 98% e a DNP a ±0,5 mm em 76%, como antes. O limite da cabeça para cima ou para baixo passou de 5° para 10° pelo mesmo motivo: a precisão é igual, e as recusas caem de 182 para 82 em 480.
+- **O oval contradizia o texto.** A 35 cm, o rosto de quem testou já o preenchia, porque é mais largo que o rosto médio do desenho, e a tela mandava aproximar.
+
+**O meio do nariz lido no mapa saiu errado.** Nos mesmos quadros, ele ficou 2,2 a 2,5 mm para o lado do que se vê na imagem; em outra medição, mais ainda. Nas fotos da tela, o nariz está 1 a 2 mm fora do meio, para o lado contrário do que o mapa diz. A DP não muda com isso, e por isso o defeito não aparecia na comparação com o EyeMeasure. A causa ainda não é conhecida. O teste sintético, em que o mapa e a imagem têm o mesmo centro por construção, não tinha como mostrar.
+
+- Enquanto a causa não aparece, a DNP sai pela imagem quando os dois discordam em mais de 1,5 mm, com confiança no máximo média e um aviso na tela. No teste sintético, com o mapa 3 mm para o lado, isso leva a DNP a ±1 mm de 0% para 82%, contra 96% com o mapa certo.
+- "Conferir aparelho" não pega este caso: ele procura uma diferença que muda com a posição do rosto, e um deslocamento fixo passa como alinhado.
+- Para achar a causa, "Conferir aparelho", no protótipo, exporta a **leitura bruta**: o mapa dos olhos e do nariz em até 13 posições do rosto, sem foto. É dado biométrico: fica na memória e só vira arquivo quando a pessoa toca em exportar. A jornada de compra não muda (ADR 0003).
+- **Não descontar 1,6 mm da DP para igualar o EyeMeasure.** Acertaria uma pessoa, sem saber se o erro é da escala do aparelho, da correção para longe ou do próprio EyeMeasure. A foto do gabarito separa a primeira causa das outras.

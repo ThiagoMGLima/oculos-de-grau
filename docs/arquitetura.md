@@ -82,31 +82,22 @@ Cada transição registra ator (cliente, ótica, sistema, equipe) e momento num 
 
 ## Medição
 
-1. Instruções: sem óculos, boa luz, celular na altura dos olhos, a 30 cm (o comprimento de uma folha A4).
-2. Checagens em tempo real: rosto de frente (inclinação < ~5°), olhos abertos, distância de 30 cm (27,5 a 32,5), iluminação. A captura só libera quando tudo passa. A distância é a primeira a ser pedida, com o valor lido pelo sensor ("está a 38 cm, precisa ficar a 30 cm"), e o oval tem o tamanho de um rosto médio a 30 cm, calculado com a lente do aparelho (`nucleo/guia.ts`).
-3. Captura de ~30 quadros válidos, descarte de outliers e uso da mediana. Em cada quadro, a guinada e a arfagem da cabeça são corrigidas na conta (sem isso, 1° de guinada desloca ~0,4 mm de uma DNP para a outra). As pupilas são refeitas na resolução da câmera, pela borda da íris; o quadro em que a borda não aparece bem, ou em que a íris sai com tamanho impossível, não conta ("Abra mais os olhos"). Também não conta o quadro em que o sensor não leu os olhos.
-4. Na compra, a captura se repete em **3 rodadas**, e entre elas a pessoa abaixa o celular e traz de volta (`nucleo/rodadas.ts`). Uma rajada só parece firme mesmo quando a seguinte daria outro valor.
-   - A próxima rodada começa quando o rosto sai do quadro ou muda bastante de posição. Quem não se mexe segue depois de 8 s, sem chegar à confiança alta.
-   - O resultado é a média das rodadas do mesmo método, se a DP e cada DNP variarem até 1,5 mm entre elas. Se uma destoar, há mais uma rodada e a que destoou sai da conta. Se duas destoarem, a confiança é baixa. Uma rodada ruim por si só (olho encoberto, medida instável) é reposta, até o teto de 5.
-   - Isso só reduz a variação de uma medição para outra. **Um erro de escala do aparelho é igual em todas as rodadas** e só o gabarito pega (etapa 1 abaixo).
-   - O protótipo e o teste no navegador medem uma rodada só, de propósito, para mostrar a variação de cada uma.
+1. Instruções: sem óculos, boa luz, celular na altura dos olhos, a uns 30 cm (o comprimento de uma folha A4).
+2. Checagens em tempo real: rosto de frente (até 5° para os lados e 10° para cima ou para baixo), olhos abertos, distância de 28 a 45 cm, iluminação.
+   - A tela só fala de distância fora dessa faixa, e sem número: a pessoa não precisa caçar o centímetro exato.
+   - O oval tem o tamanho de um rosto médio a 30 cm (`nucleo/guia.ts`) e é só um guia. Quem decide a distância é o sensor.
+   - Uma falha de menos de meio segundo (piscada, tremida) só pausa a contagem, sem trocar a mensagem.
+3. Captura única, sem afastar o celular (`nucleo/sessao.ts`), com descarte de outliers e uso da mediana. Termina quando os últimos 45 quadros dão a mesma medida no começo, no meio e no fim, com até 1 mm de diferença na DP e em cada DNP. Se não derem, continua sozinha até 120 quadros; no teto, a confiança é baixa.
+   - Em cada quadro, a guinada e a arfagem da cabeça são corrigidas na conta (sem isso, 1° de guinada desloca ~0,4 mm de uma DNP para a outra).
+   - As pupilas são refeitas na resolução da câmera, pela borda da íris. O quadro em que a borda não aparece bem, ou em que a íris sai com tamanho impossível, não conta ("Abra mais os olhos"). Também não conta o quadro em que o sensor não leu os olhos.
+4. Conferência do nariz: se o meio do nariz lido no mapa ficar a mais de 1,5 mm do visto na imagem, a DNP sai pela imagem, a confiança não passa de média e a tela pede para confirmar numa ótica.
 5. Resultado com confiança da medição:
-   - **alta**: mapa de profundidade, num modelo de iPhone já conferido com gabarito, com todas as rodadas concordando;
-   - **média**: há medida do sensor, mas a escala daquele modelo ainda não foi conferida;
-   - **baixa**: só a íris, medida instável, rodadas que discordam ou sensor com dados que não batem → repetir ou caminho alternativo (medida informada ou medição numa ótica parceira).
+   - **alta**: mapa de profundidade, num modelo de iPhone já conferido com gabarito;
+   - **média**: há medida do sensor, mas a escala daquele modelo ainda não foi conferida, ou o nariz do mapa não bateu com o da imagem;
+   - **baixa**: só a íris, medida instável ou sensor com dados que não batem → repetir ou caminho alternativo (medida informada ou medição numa ótica parceira).
 6. Tela de conferência: o cliente pode alterar dentro de limites realistas. Uma diferença grande gera aviso, e o pedido chega marcado como medida alterada pelo cliente.
 
-Repetibilidade esperada com as rodadas, simulada com a variação do teste sintético (σ de 0,46 mm na DP por rodada, rodadas independentes). A variação real do iPhone ainda não foi medida, e é ela que decide:
-
-| | σ da DP final | 10 medições seguidas a até 1 mm | Precisa de rodada extra | Recusada por discordar |
-|---|---|---|---|---|
-| 1 rodada (como era) | 0,46 mm | 16% | | |
-| **3 rodadas** | 0,28 mm | 81% | 8% | 0,3% |
-| 5 rodadas | 0,22 mm | 97% | 20% | 2% |
-| 3 rodadas, se cada uma variar 0,39 mm | 0,23 mm | 96% | 2% | ~0% |
-| 3 rodadas, se cada uma variar 1,0 mm | 0,61 mm | 2% | 63% | 41% |
-
-Além dessas, no teste sintético 18% das rodadas saem com confiança baixa por si sós. Contando com elas, metade das medições precisa de uma 4ª ou 5ª rodada, e 6% terminam em confiança baixa, contra 18% com uma rodada só.
+Nada disso pega um **erro de escala do aparelho**, que é igual em todos os quadros: só o gabarito pega.
 
 Métodos de escala, todos calculados sobre os mesmos quadros e comparados no teste de precisão (ADR 0003 e 0014):
 
@@ -122,10 +113,12 @@ A escala pela íris sai sempre com confiança baixa: o tamanho real da íris var
 
 Compara muitas medições da mesma pessoa e procura o que muda junto com a DP e com as DNPs. Não precisa de pupilômetro e não aprova nem calibra nada.
 
-1. Na versão de teste do app, "Protótipo de medição" → "Série de medições". Medir 10 vezes com "apoiado" (celular num suporte, na altura dos olhos, a 30 cm) e 10 com "na mão", sempre olhando para a lente.
+1. Na versão de teste do app, "Protótipo de medição" → "Série de medições". Medir 10 vezes com "apoiado" (celular num suporte, na altura dos olhos, a uns 30 cm) e 10 com "na mão", sempre olhando para a lente.
 2. Se quiser comparar, fazer também leituras no EyeMeasure com o mesmo iPhone e anotá-las na mesma tela.
 3. "Exportar série" gera um arquivo só com números (nada de foto, recorte ou mapa de profundidade), porque são dados de saúde. Guardar em `tools/teste-precisao/dados/series/`, que fica fora do git.
 4. Em `tools/teste-precisao`, rodar `pnpm analisar-serie`.
+
+Para achar por que o nariz do mapa sai deslocado, há também a **leitura bruta**: "Conferir aparelho" → levar o celular de um lado ao outro → "Exportar leitura bruta". Leva o relevo dos olhos e do nariz, que é dado biométrico: guardar só em `tools/teste-precisao/dados/`, fora do git.
 
 Depois de atualizar o app ou o iOS, começar outra série: as medições das duas versões não se comparam.
 

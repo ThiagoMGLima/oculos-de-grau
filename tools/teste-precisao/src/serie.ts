@@ -128,6 +128,8 @@ export type ResultadoNaSerie =
       dispersaoDnpOE: number;
       diametroIrisMm?: number;
       sensor?: NonNullable<RegistroTeste['resultados']['mapa']>['sensor'];
+      /** As DNPs saíram pelo nariz da imagem. As colunas `dnpOD_mapa` e `dnpOE_mapa` continuam sendo as do sensor. */
+      narizPelaImagem?: true;
       quadrosUsados: number;
       quadrosDescartados: number;
     });

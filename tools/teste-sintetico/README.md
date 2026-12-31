@@ -106,6 +106,20 @@ Entre colchetes, o intervalo de 95%, contando pessoas e não tentativas. Repetir
 
 A escala do sensor erra aqui a mesma fração nas duas distâncias; no iPhone isso ainda não foi medido.
 
+**Uma captura só, de 28 a 45 cm, com o nariz conferido** (31/12/2026): 240 pessoas, 2 tentativas cada, com `DIST=280,450`.
+
+| Situação | Aceitas | DP a ±1 mm | DNP a ±0,5 mm | DNP a ±1 mm |
+|---|---|---|---|---|
+| Cabeça até 5° para cima ou para baixo (como era) | 243 de 480 | 98% [95–99] | 76% [69–81] | 96% [92–98] |
+| **Até 10° (como ficou)** | 327 de 480 | 99% [96–100] | 76% [69–81] | 96% [93–98] |
+| Sem conferir o nariz | 244 de 478 | 98% [95–99] | 77% [70–82] | 98% [94–99] |
+| Mapa 3 mm para o lado, sem conferir o nariz | 241 de 475 | 99% [96–100] | 0% | 0% |
+| Mapa 3 mm para o lado, conferindo o nariz | 222 de 475 | 99% [96–100] | 44% [37–52] | 82% [75–87] |
+
+- As três últimas linhas são com o limite de 5°, e algumas sessões não entraram porque a renderização ainda terminava.
+- Conferir o nariz custa pouco quando o mapa está certo e evita o pior quando ele está deslocado, mas não substitui achar a causa.
+- A inclinação da cabeça das pessoas é suposta (σ de 5°).
+
 ### Plano `pop`: MediaPipe sozinho
 
 População: 480 medições, 468 aproveitadas.

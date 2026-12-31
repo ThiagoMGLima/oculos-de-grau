@@ -32,6 +32,8 @@ export type RegistroTeste = {
         diametroIrisMm?: number;
         /** O que o aparelho informou sobre o sensor de profundidade (só no método do mapa). */
         sensor?: { fxImagem: number; fxMapa?: number; larguraReferencia?: number; absoluta?: boolean };
+        /** As DNPs saíram pelo nariz visto na imagem, porque o do mapa não bateu com ele. */
+        narizPelaImagem?: true;
       }
     >
   >;

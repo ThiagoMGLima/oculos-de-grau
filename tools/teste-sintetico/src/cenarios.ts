@@ -26,7 +26,12 @@ type Defeito = {
   sensor?: Partial<MapaProfundidade>;
   /** Recusa quadros com guinada informada acima disto, em graus, além do limite do app. */
   guinadaMaxima?: number;
+  /** Mapa deslocado para o lado em relação à imagem, em mm no rosto: o que o iPhone 13 mostrou em 31/12/2026. */
+  lado?: number;
+  /** O que mudar nos parâmetros do app, para comparar com e sem uma regra. */
+  parametros?: Partial<Parametros>;
 };
+const SEM_CONFERIR_NARIZ = {parametros: {diferencaNarizMaximaMm: Infinity}};
 const CENARIOS: Record<string, Defeito> = {
   base: {},
   'guinada até 3°': {guinadaMaxima: 3},
@@ -42,6 +47,10 @@ const CENARIOS: Record<string, Defeito> = {
   'pálpebra σ +1 mm': {sigmaPalpebra: 1},
   'guinada lida 30% a menos': {ganhoGuinada: 0.7},
   'idem, com guinada até 3°': {ganhoGuinada: 0.7, guinadaMaxima: 3},
+  'arfagem até 5°': {parametros: {arfagemMaximaGraus: 5}},
+  'base, sem conferir o nariz': SEM_CONFERIR_NARIZ,
+  'mapa 3 mm para o lado': {lado: 3},
+  'idem, sem conferir o nariz': {lado: 3, ...SEM_CONFERIR_NARIZ},
 };
 
 let semente = 11;
@@ -74,7 +83,7 @@ function mapaComRuido(o: Recorte, x: any, c: any, e: ErroSessao, d: Defeito): Ma
   const f = c.f * k * (d.focal ?? 1) * (d.focalMapa ?? 1);
   const sensor = {fxNaImagem: c.f * (d.focal ?? 1), larguraReferencia: 4032, absoluta: true, ...d.sensor};
   if (sensor.fxNaImagem! < 0) sensor.fxNaImagem = -sensor.fxNaImagem! * c.f; // fator informado no cenário
-  return {x: o.x, y: o.y, largura: l, altura: a, mm, intrinsecos: {fx: f, fy: f, cx: o.larguraTotal / 2, cy: o.alturaTotal / 2}, ...sensor};
+  return {x: o.x, y: o.y, largura: l, altura: a, mm, intrinsecos: {fx: f, fy: f, cx: o.larguraTotal / 2 - ((d.lado ?? 0) * f) / c.dist, cy: o.alturaTotal / 2}, ...sensor};
 }
 
 /** Erros em mm; null quando a sessão não deu resultado (nenhum quadro passou nas checagens). */
@@ -105,9 +114,9 @@ function sortear(k: number, d: Defeito) {
 
 function medir({c, r}: any, t: any, d: Defeito): Linha {
   const {e, ar} = sortear(c.k, d);
-  // A sessão do app, com os 8 quadros da bancada no lugar de 30, num aparelho já conferido.
+  // A sessão do app, com os 8 quadros da bancada no lugar de 45, num aparelho já conferido.
   // A distância é a do plano, para comparar uma com a outra: a faixa do app recusaria as demais.
-  const p: Parametros = {...PARAMETROS_PADRAO, distanciaMinimaMm: 200, distanciaMaximaMm: 600, preparoMs: 0, quadrosAlvo: 8, quadrosMinimos: 3, escalaConferida: true};
+  const p: Parametros = {...PARAMETROS_PADRAO, distanciaMinimaMm: 200, distanciaMaximaMm: 600, preparoMs: 0, quadrosAlvo: 8, quadrosMinimos: 3, escalaConferida: true, ...d.parametros};
   const u = t.oe.map((v: number, i: number) => (v - t.od[i]) / t.dp);
   const dnpEm = (q: number[]) => q.reduce((s, v, i) => s + (v - (t.od[i] - (i == 2 ? c.rcor - 10 : 0))) * u[i], 0);
   const apoio = (dnpEm(t.dorso[0]) + dnpEm(t.dorso[1])) / 2;

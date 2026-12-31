@@ -1,7 +1,7 @@
 import type { Parametros } from './parametros';
-import { linhaMediaDoNariz, profundidadeDoOlho } from './superficie';
+import { linhaMediaDoNariz, pontoDaPele, profundidadeDoOlho } from './superficie';
 import type { Intrinsecos, MedidaQuadro, MetodoEscala, Ponto2D, Ponto3D, QuadroBruto } from './tipos';
-import { escalar, produtoEscalar, subtrair } from './vetores';
+import { escalar, produtoEscalar, subtrair, unitario } from './vetores';
 
 /**
  * Distância da câmera ao plano das pupilas, em mm, pelo método de escala pedido.
@@ -118,7 +118,14 @@ function medirPeloMapa(quadro: QuadroBruto, parametros: Parametros): MedidaQuadr
 
   const dp = Math.hypot(oe.x - od.x, oe.y - od.y, oe.z - od.z);
   const distancia = (od.z + oe.z) / 2 - parametros.pupilaAoCentroRotacaoMm;
-  return { dnpOD, dnpOE: dp - dnpOD, dp, distancia };
+  const dnpODImagem = narizNaImagem(quadro, od, oe)?.dnpOD;
+  return { dnpOD, dnpOE: dp - dnpOD, dp, distancia, ...(dnpODImagem !== undefined && { dnpODImagem }) };
+}
+
+/** A ponte do nariz vista na imagem, com a profundidade do mapa: a DNP do OD e a posição dela na cena. */
+export function narizNaImagem({ rosto, mapa, intrinsecos }: QuadroBruto, od: Ponto3D, oe: Ponto3D) {
+  const ponte = rosto && mapa && pontoDaPele(mapa, reta(rosto.ponte, intrinsecos), (od.z + oe.z) / 2);
+  return ponte ? { ponte, dnpOD: produtoEscalar(subtrair(ponte, od), unitario(subtrair(oe, od))) } : null;
 }
 
 /** Centros de rotação dos dois olhos no sistema da câmera. */

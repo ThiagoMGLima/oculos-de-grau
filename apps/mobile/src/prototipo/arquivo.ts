@@ -67,6 +67,29 @@ export async function compartilharSerie(serie: Serie): Promise<'arquivo' | 'text
   return 'texto';
 }
 
+const LEITURA_BRUTA = 'leitura-bruta.json';
+
+/** Só como arquivo: passa de 1 MB, e é dado biométrico, que não deve ir parar no texto de uma conversa. */
+export async function compartilharLeituraBruta(json: string): Promise<void> {
+  const fs = sistemaDeArquivos();
+  if (!fs) throw new Error('Não foi possível criar o arquivo neste aparelho.');
+  const arquivo = new fs.File(fs.Paths.cache, LEITURA_BRUTA);
+  arquivo.writeSync(json);
+  await Share.share({ url: arquivo.uri });
+}
+
+/** O arquivo só existe para o menu de compartilhar: não fica no iPhone depois de sair da tela. */
+export function apagarLeituraBruta() {
+  const fs = sistemaDeArquivos();
+  if (!fs) return;
+  try {
+    const arquivo = new fs.File(fs.Paths.cache, LEITURA_BRUTA);
+    if (arquivo.exists) arquivo.delete();
+  } catch {
+    // Fica na pasta temporária do app, que o iOS limpa.
+  }
+}
+
 const MARCA = 'serie-de-medicoes';
 
 /** Com o celular apoiado ninguém toca na tela, e o iOS a apagaria no meio da série. */

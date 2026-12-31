@@ -1,4 +1,4 @@
-import { agregar, irisPlausivel } from './agregacao';
+import { agregar, conferirNariz, irisPlausivel, partesConcordam } from './agregacao';
 import { checarQuadro, type Problema } from './checagens';
 import { lerSensor, sensorDuvidoso } from './conferencia';
 import { medirQuadro } from './geometria';
@@ -8,11 +8,15 @@ import type { MedidaQuadro, MetodoEscala, QuadroBruto, ResultadoMetodo, Sensor }
 
 export type EstadoSessao = {
   problemas: Problema[];
+  /** Os problemas são de agora há pouco (uma piscada, uma tremida): a tela não precisa reclamar deles. */
+  falhaCurta: boolean;
   quadrosValidos: number;
   /** 0 a 1: quanto do tempo de preparo já passou com o rosto bem posicionado. */
   preparo: number;
   /** 0 a 1. */
   progresso: number;
+  /** Já há quadros suficientes, mas as partes da captura ainda não concordam: falta pouco. */
+  confirmando: boolean;
   concluida: boolean;
 };
 
@@ -49,7 +53,9 @@ const INTERVALO_MAXIMO_PREPARO_MS = 200;
 
 /**
  * Uma medição: recebe os quadros do lado nativo, um a um, e diz à tela o que
- * corrigir. Cada quadro válido é medido por todos os métodos de escala
+ * corrigir. É uma captura só, sem a pessoa afastar o celular: termina quando os
+ * últimos `quadrosAlvo` quadros concordam entre si do começo ao fim. Isso não pega
+ * um erro igual em todos os quadros, como o de escala (ADR 0014). Cada quadro válido é medido por todos os métodos de escala
  * disponíveis no aparelho, para o teste de precisão poder compará-los.
  */
 export function criarSessao(
@@ -69,9 +75,23 @@ export function criarSessao(
   let estavelMs = 0;
   let ultimoEstavel: number | null = null;
   let preparo = 0;
+  /** Instante do primeiro quadro da sequência atual de falhas. */
+  let falhaDesde: number | null = null;
+  /** As partes da captura concordam. Só vale a partir de `quadrosAlvo` quadros. */
+  let estavel = false;
+
+  /** Os quadros de onde sai a medida: os últimos, para um começo agitado ir ficando de fora. */
+  const janela = (metodo: MetodoEscala) => medidas[metodo].slice(-parametros.quadrosAlvo);
+  const conferirPartes = () => {
+    // Só com a íris a confiança é baixa de qualquer jeito: não vale prender a pessoa.
+    const metodo = (['mapa', 'profundidade'] as const).find((m) => medidas[m].length > 0);
+    if (!metodo) return true;
+    return partesConcordam(conferirNariz(janela(metodo), parametros).medidas, parametros.limiteEntrePartesMm);
+  };
 
   const concluida = () =>
-    quadrosValidos >= parametros.quadrosAlvo ||
+    (quadrosValidos >= parametros.quadrosAlvo && estavel) ||
+    quadrosValidos >= Math.max(parametros.quadrosMaximos, parametros.quadrosAlvo) ||
     quadrosSemBorda >= parametros.quadrosSemBordaMaximos ||
     quadrosSemMapa >= parametros.quadrosSemMapaMaximos;
 
@@ -94,13 +114,20 @@ export function criarSessao(
     }
   };
 
-  const estado = (problemas: Problema[]): EstadoSessao => ({
+  const estado = (problemas: Problema[], falhaCurta = false): EstadoSessao => ({
     problemas,
+    falhaCurta,
     quadrosValidos,
     preparo,
     progresso: Math.min(1, quadrosValidos / parametros.quadrosAlvo),
+    confirmando: quadrosValidos >= parametros.quadrosAlvo && !concluida(),
     concluida: concluida(),
   });
+  /** Anota mais um quadro com falha e diz se a sequência delas ainda é curta. */
+  const falhou = (t: number) => {
+    falhaDesde ??= t;
+    return t - falhaDesde < parametros.falhaCurtaMs;
+  };
 
   return {
     adicionar(quadro: QuadroBruto): EstadoSessao {
@@ -108,11 +135,14 @@ export function criarSessao(
 
       const problemas = checarQuadro(quadro, parametros);
       if (problemas.length > 0) {
-        estavelMs = 0;
+        const curta = falhou(quadro.t);
         ultimoEstavel = null;
-        preparo = 0;
+        if (!curta) {
+          estavelMs = 0;
+          preparo = 0;
+        }
         observar?.({ quadro, destino: 'recusado', problemas, medidas: {} });
-        return estado(problemas);
+        return estado(problemas, curta);
       }
 
       if (ultimoEstavel !== null) {
@@ -121,6 +151,7 @@ export function criarSessao(
       ultimoEstavel = quadro.t;
       preparo = parametros.preparoMs > 0 ? Math.min(1, estavelMs / parametros.preparoMs) : 1;
       if (estavelMs < parametros.preparoMs) {
+        falhaDesde = null;
         observar?.({ quadro, destino: 'preparo', problemas: [], medidas: {} });
         return estado([]);
       }
@@ -144,8 +175,9 @@ export function criarSessao(
         guardar(medidasSemBorda, semBorda);
         const problemas: Problema[] = ['iris_encoberta'];
         observar?.({ quadro, destino: 'sem_borda', problemas, medido: quadro, medidas: medidasSemBorda, limbos });
-        return estado(problemas);
+        return estado(problemas, falhou(quadro.t));
       }
+      falhaDesde = null;
       guardar(doQuadro, medidas);
       // O sensor não leu os olhos: serve para os outros métodos, mas não conta. Senão a
       // medição terminaria com 30 quadros e só um punhado deles no método que vale.
@@ -155,6 +187,7 @@ export function criarSessao(
         return estado([]);
       }
       quadrosValidos++;
+      estavel = quadrosValidos >= parametros.quadrosAlvo && conferirPartes();
       observar?.({ quadro, destino: 'valido', problemas: [], medido, medidas: doQuadro, limbos });
       return estado([]);
     },
@@ -163,20 +196,36 @@ export function criarSessao(
       const resultado: ResultadoSessao = {};
       // Quando a borda some na maioria dos quadros, os poucos aceitos também não são confiáveis.
       const bordaRara = quadrosSemBorda > quadrosValidos + quadrosSemMapa;
+      // Chegou ao teto sem as partes concordarem.
+      const instavel = quadrosValidos >= parametros.quadrosAlvo && !estavel;
       for (const metodo of METODOS) {
         const boas = medidas[metodo];
         const ruins = semBorda[metodo];
-        const duvidosa = bordaRara || (metodo === 'mapa' && sensorRuim);
+        const duvidosa = bordaRara || instavel || (metodo === 'mapa' && sensorRuim);
         // Uma coisa ou outra: a distância entre as pupilas do MediaPipe sai ~0,7 mm errada,
-        // e misturá-las às boas moveria a mediana conforme a proporção de cada uma na rodada.
-        const r = usaAsBoas(boas.length, ruins.length, parametros)
-          ? agregar(boas, metodo, parametros, duvidosa)
-          : agregar(ruins, metodo, parametros, true);
-        if (r) resultado[metodo] = metodo === 'mapa' && sensor ? { ...r, sensor } : r;
+        // e misturá-las às boas moveria a mediana conforme a proporção de cada uma na medição.
+        const comBorda = usaAsBoas(boas.length, ruins.length, parametros);
+        const { medidas: usadas, pelaImagem } = conferirNariz(comBorda ? janela(metodo) : ruins, parametros);
+        const r = agregar(usadas, metodo, parametros, duvidosa || !comBorda);
+        if (!r) continue;
+        resultado[metodo] = {
+          ...r,
+          // O nariz da imagem erra mais que o do mapa: não chega à confiança alta.
+          ...(pelaImagem && { narizPelaImagem: true, confianca: r.confianca === 'alta' ? 'media' : r.confianca }),
+          ...(metodo === 'mapa' && sensor && { sensor }),
+        };
       }
       return resultado;
     },
   };
+}
+
+/**
+ * O que está atrapalhando a medição, para a tela pedir. Com ela já em andamento, uma
+ * piscada ou tremida só pausa a contagem: trocar a mensagem por um instante assusta.
+ */
+export function problemaVisivel({ problemas, falhaCurta, preparo, quadrosValidos }: EstadoSessao): Problema | undefined {
+  return falhaCurta && (preparo > 0 || quadrosValidos > 0) ? undefined : problemas[0];
 }
 
 /** Se a medida sai dos quadros com a borda da íris: quando bastam, ou quando os sem ela nem são mais numerosos. */

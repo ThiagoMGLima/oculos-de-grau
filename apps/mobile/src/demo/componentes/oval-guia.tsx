@@ -1,6 +1,7 @@
 /**
- * Oval que mostra onde pôr o rosto e a que distância: tem o tamanho de um rosto
- * médio à distância pedida, calculado com a lente do aparelho (nucleo/guia.ts).
+ * Oval que mostra onde pôr o rosto e mais ou menos a que distância: tem o tamanho de
+ * um rosto médio à distância pedida, calculado com a lente do aparelho (nucleo/guia.ts).
+ * É só um guia: rostos têm larguras diferentes, e quem decide a distância é o sensor.
  */
 import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
@@ -8,7 +9,6 @@ import Svg, { Ellipse } from 'react-native-svg';
 
 import {
   cameraEmPe,
-  distanciaDoRosto,
   ovalDoRosto,
   PARAMETROS_PADRAO,
   type Problema,
@@ -21,16 +21,14 @@ const emCm = (mm: number) => Math.round(mm / 10);
 /** "30 cm": a distância pedida, para os textos das telas. */
 export const DISTANCIA_PEDIDA = `${emCm(PARAMETROS_PADRAO.distanciaAlvoMm)} cm`;
 
-/** O que pedir quando o rosto está perto ou longe demais; null para os outros problemas. */
-export function pedidoDeDistancia(problema: Problema | undefined, quadro: QuadroBruto | null): string | null {
-  if (problema !== 'muito_perto' && problema !== 'muito_longe') return null;
-  const verbo = problema === 'muito_perto' ? 'Afaste' : 'Aproxime';
-  // Sem o sensor, a distância é só uma estimativa: melhor se guiar pelo oval que por um número errado.
-  const distancia = quadro?.profundidade && distanciaDoRosto(quadro, PARAMETROS_PADRAO);
-  return distancia
-    ? `${verbo} o celular: está a ${emCm(distancia)} cm, precisa ficar a ${DISTANCIA_PEDIDA}`
-    : `${verbo} o celular até o rosto ficar do tamanho do oval`;
-}
+/**
+ * O que pedir quando o rosto está perto ou longe demais. Sem o número lido pelo sensor:
+ * ele muda a cada quadro e faz a pessoa caçar o centímetro exato, que não é preciso.
+ */
+export const PEDIDO_DE_DISTANCIA: Partial<Record<Problema, string>> = {
+  muito_perto: `Afaste um pouco o celular, até uns ${DISTANCIA_PEDIDA}`,
+  muito_longe: `Aproxime um pouco o celular, até uns ${DISTANCIA_PEDIDA}`,
+};
 
 /** Aparece com o primeiro quadro da câmera: antes dele não se conhece a lente. */
 export function OvalGuia({ quadro, cor }: { quadro: QuadroBruto | null; cor: string }) {

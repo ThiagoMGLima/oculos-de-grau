@@ -16,6 +16,7 @@ import {
   aparelhoConferido,
   MedicaoView,
   PARAMETROS_PADRAO,
+  problemaVisivel,
   type EstadoSessao,
   type MetodoEscala,
   type Parametros,
@@ -243,7 +244,7 @@ function Medindo({
     }
   };
 
-  const problema = estado?.problemas[0];
+  const problema = estado ? problemaVisivel(estado) : undefined;
   return (
     <View style={estilos.tela}>
       <MedicaoView ativa style={StyleSheet.absoluteFill} onQuadro={aoQuadro} onErro={setErro} />
@@ -253,7 +254,7 @@ function Medindo({
           {rotulo} · {faltam === 1 ? 'última' : `faltam ${faltam}`} · olhe para a lente
         </Text>
         <Text style={estilos.instrucao}>
-          {erro ?? (estado ? instrucaoPara(problema, quadro) : 'Preparando a câmera…')}
+          {erro ?? (estado ? instrucaoPara(problema) : 'Preparando a câmera…')}
         </Text>
         <View style={estilos.barra}>
           <View style={[estilos.progresso, { width: `${Math.round((estado?.progresso ?? 0) * 100)}%` }]} />

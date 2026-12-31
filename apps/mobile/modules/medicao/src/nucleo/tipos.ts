@@ -147,6 +147,8 @@ export type MedidaQuadro = {
   dnpOD: number;
   dnpOE: number;
   dp: number;
+  /** Só no método do mapa: a DNP do OD com o meio do nariz visto na imagem, para conferir o do mapa. */
+  dnpODImagem?: number;
   /** Distância estimada da câmera ao plano das pupilas, em mm. */
   distancia: number;
   /** Diâmetro da íris em mm, quando a escala não vem dela e a borda foi achada. */
@@ -185,6 +187,8 @@ export type ResultadoMetodo = {
   diametroIrisMm?: number;
   /** Só no método do mapa. */
   sensor?: Sensor;
+  /** Só no método do mapa: o meio do nariz lido no sensor não bateu com o da imagem, e as DNPs saíram pela imagem. */
+  narizPelaImagem?: true;
   quadrosUsados: number;
   quadrosDescartados: number;
 };

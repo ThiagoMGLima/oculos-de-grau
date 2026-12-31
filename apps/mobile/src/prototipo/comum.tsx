@@ -1,12 +1,13 @@
 /** Peças das telas descartáveis da fase 0, usadas pelo protótipo e pela série de medições. */
 import { Pressable, StyleSheet, Text } from 'react-native';
 
-import { DISTANCIA_PEDIDA, pedidoDeDistancia } from '@/demo/componentes/oval-guia';
+import { DISTANCIA_PEDIDA, PEDIDO_DE_DISTANCIA } from '@/demo/componentes/oval-guia';
 
-import type { MetodoEscala, Problema, QuadroBruto } from '../../modules/medicao';
+import type { MetodoEscala, Problema } from '../../modules/medicao';
 
 const MENSAGENS: Partial<Record<Problema, string>> = {
-  sem_rosto: `Ponha o rosto dentro do oval, a ${DISTANCIA_PEDIDA} do celular`,
+  ...PEDIDO_DE_DISTANCIA,
+  sem_rosto: `Ponha o rosto no oval, a uns ${DISTANCIA_PEDIDA} do celular`,
   rosto_virado: 'Olhe reto para a câmera, sem inclinar a cabeça',
   olhos_fechados: 'Mantenha os olhos abertos',
   iris_encoberta: 'Abra mais os olhos',
@@ -15,8 +16,8 @@ const MENSAGENS: Partial<Record<Problema, string>> = {
   fora_do_centro: 'Centralize o rosto no oval',
 };
 
-export const instrucaoPara = (problema: Problema | undefined, quadro: QuadroBruto | null) =>
-  pedidoDeDistancia(problema, quadro) ?? (problema && MENSAGENS[problema]) ?? 'Mantenha a posição…';
+export const instrucaoPara = (problema: Problema | undefined) =>
+  (problema && MENSAGENS[problema]) ?? 'Mantenha a posição…';
 
 export const NOME_METODO: Record<MetodoEscala, string> = {
   iris: 'Escala pela íris',

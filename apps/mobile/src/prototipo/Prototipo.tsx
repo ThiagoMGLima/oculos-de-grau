@@ -26,6 +26,7 @@ import {
   Medicao,
   MedicaoView,
   PARAMETROS_PADRAO,
+  problemaVisivel,
   type AmostraAlinhamento,
   type Disponibilidade,
   type EstadoSessao,
@@ -36,7 +37,9 @@ import {
   type ResultadoSessao,
   type Sessao,
 } from '../../modules/medicao';
+import { apagarLeituraBruta, compartilharLeituraBruta } from './arquivo';
 import { Botao, estilos, instrucaoPara, NOME_METODO } from './comum';
+import { criarLeituraBruta, leituraBrutaParaJson } from './leitura-bruta';
 import { formatarMm, montarRegistro } from './registro';
 import TelaSerie from './TelaSerie';
 
@@ -75,7 +78,7 @@ export default function Prototipo() {
     <View style={[estilos.tela, estilos.centro]}>
       <Text style={estilos.titulo}>Medição (protótipo)</Text>
       <Text style={estilos.texto}>
-        Tire os óculos, fique num lugar bem iluminado, segure o celular na altura dos olhos, a 30 cm, e olhe
+        Tire os óculos, fique num lugar bem iluminado, segure o celular na altura dos olhos, a uns 30 cm, e olhe
         para a lente da câmera, não para a sua imagem.
       </Text>
       {disponibilidade && !disponibilidade.profundidade && (
@@ -175,14 +178,14 @@ function TelaMedicao({
     return <TelaConferencia {...conferencia} aoFechar={() => setConferencia(null)} />;
   }
 
-  const problema = estado?.problemas[0];
+  const problema = estado ? problemaVisivel(estado) : undefined;
   return (
     <View style={estilos.tela}>
       <MedicaoView ref={camera} ativa style={StyleSheet.absoluteFill} onQuadro={aoQuadro} onErro={setErro} />
       <OvalGuia quadro={quadro} cor={estado && !problema ? '#5fd39b' : '#fff'} />
       <View style={estilos.painel}>
         <Text style={estilos.instrucao}>
-          {erro ?? (estado ? instrucaoPara(problema, quadro) : 'Preparando a câmera…')}
+          {erro ?? (estado ? instrucaoPara(problema) : 'Preparando a câmera…')}
         </Text>
         <View style={estilos.barra}>
           <View style={[estilos.progresso, { width: `${Math.round((estado?.progresso ?? 0) * 100)}%` }]} />
@@ -209,11 +212,20 @@ function TelaAparelho({ aoFechar }: { aoFechar: () => void }) {
   const [quadro, setQuadro] = useState<QuadroBruto | null>(null);
   const [conferencia, setConferencia] = useState<ReturnType<typeof alinhamentoDoMapa> | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [bruta] = useState(criarLeituraBruta);
+  const [posicoes, setPosicoes] = useState(0);
+
+  useEffect(() => {
+    apagarLeituraBruta();
+    return apagarLeituraBruta;
+  }, []);
 
   const aoQuadro = (q: QuadroBruto) => {
     recentes.guardar(q);
     const amostra = amostrarAlinhamento(q, PARAMETROS_PADRAO);
     if (!amostra) return;
+    bruta.guardar(q, amostra.posicao);
+    setPosicoes(bruta.posicoes());
     amostras.current.push(amostra);
     setQuadro(q);
     setConferencia(alinhamentoDoMapa(amostras.current));
@@ -230,6 +242,18 @@ function TelaAparelho({ aoFechar }: { aoFechar: () => void }) {
   const recomecar = () => {
     amostras.current = [];
     setConferencia(null);
+    bruta.recomecar();
+    setPosicoes(0);
+  };
+
+  const exportarBruta = async () => {
+    setErro(null);
+    try {
+      const aparelho = { modelo: Device.modelName, modeloId: Device.modelId, versaoSistema: Device.osVersion };
+      await compartilharLeituraBruta(leituraBrutaParaJson(bruta.quadros(), PARAMETROS_PADRAO, aparelho));
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : String(e));
+    }
   };
 
   if (gabarito) return <TelaConferencia {...gabarito} aoFechar={() => setGabarito(null)} />;
@@ -241,11 +265,15 @@ function TelaAparelho({ aoFechar }: { aoFechar: () => void }) {
         <Text style={estilos.instrucao}>
           {erro ??
             (!conferencia?.pronto
-              ? `Olhe para a lente e leve o celular devagar de um lado ao outro. Andou ${(conferencia?.amplitude ?? 0).toFixed(0)} de 60 mm.`
+              ? `A uns 30 cm, olhe para a lente e leve o celular devagar de um lado ao outro. Andou ${(conferencia?.amplitude ?? 0).toFixed(0)} de 60 mm.`
               : `${conferencia.alinhado ? 'Mapa alinhado' : 'MAPA DESALINHADO'}: ${(100 * conferencia.desvio).toFixed(1).replace('.', ',')}%`)}
         </Text>
         {quadro && <Text style={estilos.detalheClaro}>{descreverMapa(quadro)}</Text>}
         <Botao titulo="Foto do gabarito" aoTocar={fotografar} />
+        <Botao titulo={`Exportar leitura bruta (${posicoes} posições)`} desativado={posicoes === 0} aoTocar={exportarBruta} />
+        <Text style={estilos.detalheClaro}>
+          Leva o relevo dos seus olhos e nariz, sem foto. Nada é gravado se você não exportar.
+        </Text>
         <View style={estilos.linha}>
           <Botao titulo="Voltar" aoTocar={aoFechar} secundario />
           <Botao titulo="Recomeçar" aoTocar={recomecar} secundario />
@@ -369,6 +397,7 @@ function TelaResultado({ resultado, aoMedirDeNovo }: { resultado: ResultadoSessa
                 Confiança {r.confianca} · dispersão {r.dispersaoDp.toFixed(2).replace('.', ',')} mm ·{' '}
                 {r.quadrosUsados} quadros ({r.quadrosDescartados} descartados)
                 {r.diametroIrisMm !== undefined && ` · íris ${r.diametroIrisMm.toFixed(2).replace('.', ',')} mm`}
+                {r.narizPelaImagem && ' · o nariz do mapa não bateu com o da imagem: DNPs pela imagem'}
               </Text>
             </View>
           ),
