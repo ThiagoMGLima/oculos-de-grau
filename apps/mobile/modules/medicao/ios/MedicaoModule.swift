@@ -9,7 +9,10 @@ public class MedicaoModule: Module {
     AsyncFunction("disponibilidade") { () -> [String: Bool] in
       return [
         "camera": AVCaptureDevice.authorizationStatus(for: .video) == .authorized,
-        "profundidade": ARFaceTrackingConfiguration.isSupported,
+        // O ARKit acompanha o rosto também em iPhones sem Face ID (SE), só pela câmera:
+        // `isSupported` sozinho não diz se existe o sensor.
+        "profundidade": ARFaceTrackingConfiguration.isSupported
+          && AVCaptureDevice.default(.builtInTrueDepthCamera, for: .video, position: .front) != nil,
       ]
     }
 

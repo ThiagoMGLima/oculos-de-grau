@@ -1,8 +1,8 @@
-import { olhosNoMapa, reta } from './geometria';
+import { narizNaImagem, olhosNoMapa, reta } from './geometria';
 import type { Parametros } from './parametros';
 import { linhaMediaDoNariz, pontoDaPele } from './superficie';
 import type { Ponto2D, QuadroBruto, Sensor } from './tipos';
-import { produtoEscalar, subtrair, unitario } from './vetores';
+import { subtrair } from './vetores';
 
 /**
  * Conferências do sensor de profundidade. Existem porque um erro de escala ou de
@@ -54,15 +54,14 @@ export type AmostraAlinhamento = {
  * o mesmo lado em cada pessoa); o que importa é ela mudar com a posição do rosto.
  */
 export function amostrarAlinhamento(quadro: QuadroBruto, parametros: Parametros): AmostraAlinhamento | null {
-  const { rosto, mapa, intrinsecos } = quadro;
+  const { rosto, mapa } = quadro;
   const olhos = olhosNoMapa(quadro, parametros);
   if (!rosto || !mapa || !olhos) return null;
   const { od, oe } = olhos;
-  const ponte = pontoDaPele(mapa, reta(rosto.ponte, intrinsecos), (od.z + oe.z) / 2);
+  const naImagem = narizNaImagem(quadro, od, oe);
   const noMapa = linhaMediaDoNariz(mapa, od, oe, rosto.pose);
-  if (!ponte || noMapa === null) return null;
-  const naImagem = produtoEscalar(subtrair(ponte, od), unitario(subtrair(oe, od)));
-  return { posicao: ponte.x, diferenca: noMapa - naImagem };
+  if (!naImagem || noMapa === null) return null;
+  return { posicao: naImagem.ponte.x, diferenca: noMapa - naImagem.dnpOD };
 }
 
 /** Quanto o rosto precisa andar de um lado ao outro para a conta valer, em mm. */

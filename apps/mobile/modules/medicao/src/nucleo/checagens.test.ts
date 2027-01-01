@@ -27,7 +27,8 @@ describe('checarQuadro', () => {
   it('arfagem tem limite próprio (pesa pouco na DNP, que é horizontal)', () => {
     const q = rostoSintetico();
     const comArfagem = (arfagem: number) => ({ ...q, rosto: { ...q.rosto!, pose: { ...q.rosto!.pose, arfagem } } });
-    expect(checarQuadro(comArfagem(6), PARAMETROS_PADRAO)).toContain('rosto_virado');
+    expect(checarQuadro(comArfagem(9), PARAMETROS_PADRAO)).toEqual([]);
+    expect(checarQuadro(comArfagem(11), PARAMETROS_PADRAO)).toContain('rosto_virado');
     const folgado = { ...PARAMETROS_PADRAO, arfagemMaximaGraus: 15 };
     expect(checarQuadro(comArfagem(12), folgado)).not.toContain('rosto_virado');
     expect(checarQuadro(comArfagem(16), folgado)).toContain('rosto_virado');
@@ -37,15 +38,22 @@ describe('checarQuadro', () => {
     expect(checar({ abertura: 0.3 })).toContain('olhos_fechados');
   });
 
-  it('reprova distância fora de 30–50 cm', () => {
-    expect(checar({ distancia: 250 })).toContain('muito_perto');
-    expect(checar({ distancia: 560 })).toContain('muito_longe');
+  it('pede uns 30 cm, com margem folgada: de 28 a 45 cm', () => {
+    expect(checar({ distancia: 285 })).toEqual([]);
+    expect(checar({ distancia: 350 })).toEqual([]);
+    expect(checar({ distancia: 445 })).toEqual([]);
+    expect(checar({ distancia: 270 })).toEqual(['muito_perto']);
+    expect(checar({ distancia: 460 })).toEqual(['muito_longe']);
+  });
+
+  it('a distância é o primeiro problema: corrigi-la muda a pose e o centro', () => {
+    expect(checar({ distancia: 500, guinada: 10, abertura: 0.3, luminancia: 0.1 })[0]).toBe('muito_longe');
   });
 
   it('usa a profundidade do ARKit para a distância quando existe', () => {
     // Íris grande engana a escala pela íris (parece mais perto), mas a profundidade não.
-    expect(checar({ distancia: 320, diametroIris: 13.5 })).toContain('muito_perto');
-    expect(checar({ distancia: 320, diametroIris: 13.5, comProfundidade: true })).toEqual([]);
+    expect(checar({ distancia: 300, diametroIris: 13.5 })).toContain('muito_perto');
+    expect(checar({ distancia: 300, diametroIris: 13.5, comProfundidade: true })).toEqual([]);
   });
 
   it('reprova iluminação ruim', () => {

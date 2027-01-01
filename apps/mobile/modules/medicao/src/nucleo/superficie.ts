@@ -39,6 +39,8 @@ export function profundidadeDoOlho(
   reta: Ponto3D,
   pose: Pose,
   parametros: Pick<Parametros, 'palpebraAFrenteDaPupilaMm' | 'pupilaAoCentroRotacaoMm'>,
+  /** Só para o diagnóstico: a estimativa de cada ponto, separada por pálpebra. */
+  detalhar?: (porPalpebra: { cima: number[]; baixo: number[] }) => void,
 ): number | null {
   const { palpebraAFrenteDaPupilaMm, pupilaAoCentroRotacaoMm: raioRotacao } = parametros;
   const frente = frenteDoRosto(pose);
@@ -55,6 +57,7 @@ export function profundidadeDoOlho(
   const centro = subtrair(escalar(reta, z0 + raioRotacao), escalar(frente, -raioRotacao));
 
   const estimativas: number[] = [];
+  const porPalpebra = { cima: [] as number[], baixo: [] as number[] };
   for (const p of pontosNaJanela(mapa, escalar(centro, 1 / centro.z), PALPEBRA.fim + 2, z0)) {
     const d = subtrair(p, centro);
     const altura = Math.abs(produtoEscalar(d, baixo));
@@ -62,8 +65,11 @@ export function profundidadeDoOlho(
     if (Math.abs(produtoEscalar(d, lateral)) > PALPEBRA.lateral) continue;
     // Plano do centro de rotação, perpendicular à frente do rosto: compensa a cabeça inclinada.
     const recuo = palpebraAFrenteDaPupilaMm + raioRotacao;
-    estimativas.push((produtoEscalar(p, frente) - recuo) / produtoEscalar(reta, frente));
+    const z = (produtoEscalar(p, frente) - recuo) / produtoEscalar(reta, frente);
+    estimativas.push(z);
+    porPalpebra[produtoEscalar(d, baixo) < 0 ? 'cima' : 'baixo'].push(z);
   }
+  detalhar?.(porPalpebra);
   return estimativas.length >= PONTOS_MINIMOS ? mediaAparada(estimativas) : null;
 }
 
@@ -86,6 +92,8 @@ export function linhaMediaDoNariz(
   od: Ponto3D,
   oe: Ponto3D,
   pose: Pose,
+  /** Só para o diagnóstico: o meio de cada fatia, de cima para baixo; null onde não há um nariz claro. */
+  detalhar?: (porFatia: (number | null)[]) => void,
 ): number | null {
   const olhos = subtrair(oe, od);
   const dp = Math.hypot(olhos.x, olhos.y, olhos.z);
@@ -127,6 +135,7 @@ export function linhaMediaDoNariz(
   }
 
   const meios: number[] = [];
+  const porFatia: (number | null)[] = [];
   for (let fatia = 0; fatia < ny; fatia++) {
     const perfil: number[] = [];
     for (let i = 0; i < nx; i++) {
@@ -135,7 +144,9 @@ export function linhaMediaDoNariz(
     }
     const meio = meioDaFatia(perfil);
     if (meio !== null) meios.push(meio - APOIO.meiaLargura + dp / 2);
+    porFatia.push(meio === null ? null : meios[meios.length - 1]);
   }
+  detalhar?.(porFatia);
   return meios.length >= FATIAS_MINIMAS ? medianaDe(meios) : null;
 }
 

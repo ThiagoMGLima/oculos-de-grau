@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { agregar, mediana } from './agregacao';
+import { agregar, conferirNariz, mediana, partesConcordam } from './agregacao';
 import { PARAMETROS_PADRAO, type Parametros } from './parametros';
 import type { MedidaQuadro, MetodoEscala } from './tipos';
 
@@ -56,6 +56,19 @@ describe('agregar', () => {
     expect(r.confianca).toBe('alta');
   });
 
+  it('meio do nariz tremendo: a DP nem mexe, mas a confiança cai', () => {
+    const tremendo = (amplitude: number) =>
+      Array.from({ length: 30 }, (_, i): MedidaQuadro => {
+        const x = ruido(i, amplitude);
+        return { dnpOD: 31 + x, dnpOE: 32 - x, dp: 63, distancia: 300 };
+      });
+    const instavel = agregar(tremendo(2.5), 'mapa', CONFERIDO)!;
+    expect(instavel.dispersaoDp).toBeCloseTo(0);
+    expect(instavel.dispersaoDnp).toBeGreaterThan(1);
+    expect(instavel.confianca).toBe('baixa');
+    expect(agregar(tremendo(0.3), 'mapa', CONFERIDO)!.confianca).toBe('alta');
+  });
+
   it('confiança cai com a dispersão', () => {
     const conf = (amplitude: number) =>
       agregar(medidas(30, { dnpOD: 31, dnpOE: 32 }, amplitude), 'mapa', CONFERIDO)!
@@ -96,5 +109,57 @@ describe('agregar', () => {
     expect(com(11.8)).toMatchObject({ confianca: 'alta', diametroIrisMm: 11.8 });
     expect(com(10).confianca).toBe('baixa');
     expect(com(13.5).confianca).toBe('baixa');
+  });
+});
+
+describe('partes da captura', () => {
+  const captura = (...partes: number[]) => partes.flatMap((dnpOD) => medidas(15, { dnpOD, dnpOE: 32 }, 0.1));
+
+  it('concordam quando o começo, o meio e o fim dão a mesma medida', () => {
+    expect(partesConcordam(captura(31, 31.3, 31.6), 1)).toBe(true);
+    expect(partesConcordam(captura(31, 31.8, 32.6), 1)).toBe(false);
+    expect(partesConcordam(captura(33, 31, 31), 1)).toBe(false);
+  });
+
+  it('compara também cada DNP: a DP pode se repetir com o nariz andando de um olho para o outro', () => {
+    const andando = [0, 1, 2].flatMap((x) =>
+      Array.from({ length: 15 }, (): MedidaQuadro => ({ dnpOD: 31 + x, dnpOE: 32 - x, dp: 63, distancia: 300 })),
+    );
+    expect(partesConcordam(andando, 1)).toBe(false);
+  });
+
+  it('com menos de três quadros, não há o que comparar', () => {
+    expect(partesConcordam(captura(31).slice(0, 2), 1)).toBe(true);
+  });
+});
+
+describe('meio do nariz: mapa contra imagem', () => {
+  const com = (diferenca: number): MedidaQuadro[] =>
+    medidas(15, { dnpOD: 33.5, dnpOE: 30 }, 0).map((m) => ({ ...m, dnpODImagem: m.dnpOD - diferenca }));
+
+  it('perto um do outro, vale o do mapa', () => {
+    for (const diferenca of [0, 1.4, -1.4]) {
+      expect(conferirNariz(com(diferenca), PARAMETROS_PADRAO)).toEqual({ medidas: com(diferenca), pelaImagem: false });
+    }
+  });
+
+  it('longe demais, para qualquer lado, vale o da imagem, e a DP não muda', () => {
+    for (const diferenca of [2.4, -2.4]) {
+      const r = conferirNariz(com(diferenca), PARAMETROS_PADRAO);
+      expect(r.pelaImagem).toBe(true);
+      expect(r.medidas[0].dnpOD).toBeCloseTo(33.5 - diferenca);
+      expect(r.medidas[0].dnpOE).toBeCloseTo(30 + diferenca);
+      expect(r.medidas[0].dp).toBeCloseTo(63.5);
+    }
+  });
+
+  it('decide pelo conjunto: alguns quadros discordando não trocam o nariz, nem só o deles', () => {
+    const quadros = [...com(0).slice(0, 10), ...com(3).slice(0, 5)];
+    expect(conferirNariz(quadros, PARAMETROS_PADRAO).medidas).toBe(quadros);
+  });
+
+  it('sem o ponto da imagem (outros métodos), não mexe em nada', () => {
+    const quadros = medidas(15, { dnpOD: 31, dnpOE: 32 }, 0);
+    expect(conferirNariz(quadros, PARAMETROS_PADRAO)).toEqual({ medidas: quadros, pelaImagem: false });
   });
 });

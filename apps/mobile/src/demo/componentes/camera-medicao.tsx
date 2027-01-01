@@ -9,12 +9,14 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { cores, espaco, LARGURA_MAXIMA, raio } from '../tema';
+import { DISTANCIA_PEDIDA, OvalGuia, PEDIDO_DE_DISTANCIA } from './oval-guia';
 import {
   aparelhoConferido,
   criarSessao,
   MedicaoView,
   PARAMETROS_PADRAO,
   PARAMETROS_WEB,
+  problemaVisivel,
   type EstadoSessao,
   type EtapaAbertura,
   type Problema,
@@ -23,13 +25,12 @@ import {
   type Sessao,
 } from '@medicao';
 
-const MENSAGENS: Record<Problema, string> = {
-  sem_rosto: 'Posicione o rosto dentro do oval',
+const MENSAGENS: Partial<Record<Problema, string>> = {
+  ...PEDIDO_DE_DISTANCIA,
+  sem_rosto: `Ponha o rosto no oval, a uns ${DISTANCIA_PEDIDA} do celular`,
   rosto_virado: 'Olhe reto para a câmera, sem inclinar a cabeça',
   olhos_fechados: 'Mantenha os olhos bem abertos',
   iris_encoberta: 'Abra mais os olhos',
-  muito_perto: 'Afaste um pouco o celular',
-  muito_longe: 'Aproxime um pouco o celular',
   pouca_luz: 'Procure um lugar mais iluminado',
   luz_demais: 'Evite luz forte direto no rosto',
   fora_do_centro: 'Centralize o rosto no oval',
@@ -41,19 +42,31 @@ const TEXTO_ETAPA: Record<EtapaAbertura, string> = {
   analise_lenta: 'Conexão lenta, ainda carregando a análise…',
 };
 
-const novaSessao = () =>
+const novaMedicao = (temSensor: boolean) =>
   criarSessao(
     Platform.OS === 'web'
       ? PARAMETROS_WEB
-      : { ...PARAMETROS_PADRAO, escalaConferida: aparelhoConferido(Device.modelName) },
+      : { ...PARAMETROS_PADRAO, exigirMapa: temSensor, escalaConferida: aparelhoConferido(Device.modelName) },
   );
+
+/** O que dizer enquanto a medição corre. */
+function mensagemDaMedicao(estado: EstadoSessao): string {
+  const problema = problemaVisivel(estado);
+  const pedido = problema && MENSAGENS[problema];
+  if (pedido) return pedido;
+  if (estado.confirmando) return 'Quase lá, continue assim…';
+  return estado.preparo < 1 ? 'Ótimo! Segure assim…' : 'Medindo… continue parado';
+}
 
 export function CameraMedicao({
   aoConcluir,
   aoCancelar,
+  temSensor = true,
 }: {
   aoConcluir: (resultado: ResultadoSessao) => void;
   aoCancelar: () => void;
+  /** No iPhone, se ele tem o sensor do Face ID: sem ele, os quadros valem mesmo sem o mapa. */
+  temSensor?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const [estado, setEstado] = useState<EstadoSessao | null>(null);
@@ -62,8 +75,8 @@ export function CameraMedicao({
   // Muda a cada tentativa, para a câmera ser recriada do zero.
   const [tentativa, setTentativa] = useState(0);
   // Criada uma vez na montagem; vira null ao concluir, para não concluir duas vezes.
-  const [primeira] = useState(novaSessao);
-  const sessao = useRef<Sessao | null>(primeira);
+  const [primeira] = useState(() => novaMedicao(temSensor));
+  const medicao = useRef<Sessao | null>(primeira);
   // ?depurar=1 mostra os números de cada quadro, para calibrar no aparelho.
   const depurar = useLocalSearchParams<{ depurar?: string }>().depurar === '1';
   const [ultimo, setUltimo] = useState<QuadroBruto | null>(null);
@@ -73,7 +86,7 @@ export function CameraMedicao({
   });
 
   function recomecar() {
-    sessao.current = novaSessao();
+    medicao.current = novaMedicao(temSensor);
     setEstado(null);
     setErro(null);
     setEtapa('camera');
@@ -81,34 +94,25 @@ export function CameraMedicao({
   }
 
   const aoQuadro = useCallback((quadro: QuadroBruto) => {
-    const s = sessao.current;
-    if (!s) return;
+    const m = medicao.current;
+    if (!m) return;
     setUltimo(quadro);
     let novo: EstadoSessao;
     try {
-      novo = s.adicionar(quadro);
+      novo = m.adicionar(quadro);
     } catch (e) {
       setErro(e instanceof Error ? e.message : String(e));
       return;
     }
     setEstado(novo);
     if (novo.concluida) {
-      sessao.current = null;
-      concluir.current(s.resultado());
+      medicao.current = null;
+      concluir.current(m.resultado());
     }
   }, []);
 
-  const problema = estado?.problemas[0];
-  const ok = !!estado && estado.problemas.length === 0;
-  const mensagem = erro
-    ? erro
-    : !estado
-      ? TEXTO_ETAPA[etapa]
-      : problema
-        ? MENSAGENS[problema]
-        : estado.preparo < 1
-          ? 'Ótimo! Segure assim…'
-          : 'Medindo… continue parado';
+  const ok = !!estado && !problemaVisivel(estado);
+  const mensagem = erro ?? (estado ? mensagemDaMedicao(estado) : TEXTO_ETAPA[etapa]);
 
   return (
     <View style={estilos.camera}>
@@ -121,9 +125,7 @@ export function CameraMedicao({
         onEtapa={setEtapa}
         style={StyleSheet.absoluteFill}
       />
-      <View pointerEvents="none" style={estilos.guia}>
-        <View style={[estilos.oval, { borderColor: ok ? '#5fd39b' : 'rgba(255,255,255,0.85)' }]} />
-      </View>
+      <OvalGuia quadro={ultimo} cor={ok ? '#5fd39b' : 'rgba(255,255,255,0.85)'} />
 
       <View style={[estilos.topo, { paddingTop: insets.top + espaco.xs }]}>
         {/* Colado à borda de cima, perto da lente: olhar para a própria imagem desloca as pupilas. */}
@@ -180,8 +182,6 @@ const estilos = StyleSheet.create({
   depuracao: { position: 'absolute', left: 8, right: 8, top: 120, backgroundColor: 'rgba(0,0,0,0.6)', padding: 8, borderRadius: 8 },
   depuracaoTexto: { color: '#fff', fontSize: 11, fontFamily: 'monospace' },
   camera: { flex: 1, backgroundColor: '#000', width: '100%', maxWidth: LARGURA_MAXIMA, alignSelf: 'center' },
-  guia: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
-  oval: { width: '64%', aspectRatio: 0.74, borderRadius: 999, borderWidth: 3, borderStyle: 'dashed' },
   topo: { position: 'absolute', top: 0, left: 0, right: 0, alignItems: 'center', paddingHorizontal: espaco.lg },
   lente: { color: '#fff', fontSize: 14, fontWeight: '700', marginBottom: espaco.sm },
   balao: {

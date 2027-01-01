@@ -93,6 +93,30 @@ export type Sensor = {
 /** Centros dos globos oculares em mm, no sistema da câmera (ARKit). */
 export type ProfundidadeBruta = { olhoOD: Ponto3D; olhoOE: Ponto3D };
 
+/**
+ * Como o iOS capturou o quadro. Só para o diagnóstico: nada daqui entra na
+ * medição. Ausente na web.
+ */
+export type Captura = {
+  /** Instante do mapa em ms, no mesmo relógio de `t`. O sensor e a câmera não disparam juntos. */
+  instanteMapa?: number;
+  /** O iOS suavizou o mapa com o de quadros vizinhos. */
+  mapaFiltrado?: boolean;
+  /** O mapa veio com calibração própria. */
+  mapaCalibrado?: boolean;
+  /** Tamanho do mapa inteiro, em pé como a imagem. */
+  mapaLargura?: number;
+  mapaAltura?: number;
+  /** Tamanho a que a calibração do mapa se refere, na orientação do sensor. */
+  larguraReferencia?: number;
+  alturaReferencia?: number;
+  /** Formato de vídeo pedido ao ARKit; `camera` é o AVCaptureDevice.DeviceType. */
+  formato?: { largura: number; altura: number; quadrosPorSegundo: number; camera: string };
+  /** Rotação ou espelhamento aplicado para pôr a imagem em pé: matriz 2×2, linha a linha. */
+  orientacao: number[];
+  processamentoMs: number;
+};
+
 export type QuadroBruto = {
   /** Instante do quadro em ms. */
   t: number;
@@ -109,6 +133,7 @@ export type QuadroBruto = {
   recortes?: { od: RecorteOlho; oe: RecorteOlho };
   /** Só em iPhones com Face ID, e só nos quadros em que o sensor de profundidade também leu. */
   mapa?: MapaProfundidade;
+  captura?: Captura;
 };
 
 /**
@@ -122,6 +147,8 @@ export type MedidaQuadro = {
   dnpOD: number;
   dnpOE: number;
   dp: number;
+  /** Só no método do mapa: a DNP do OD com o meio do nariz visto na imagem, para conferir o do mapa. */
+  dnpODImagem?: number;
   /** Distância estimada da câmera ao plano das pupilas, em mm. */
   distancia: number;
   /** Diâmetro da íris em mm, quando a escala não vem dela e a borda foi achada. */
@@ -149,12 +176,19 @@ export type ResultadoMetodo = {
   /** Desvio robusto da DP entre quadros, em mm. */
   dispersaoDp: number;
   /**
+   * O mesmo para a DNP que mais varia, em mm. Se o meio do nariz treme, uma DNP
+   * ganha o que a outra perde e a DP não muda: só aqui aparece.
+   */
+  dispersaoDnp: number;
+  /**
    * Diâmetro da íris medido, em mm. Em adultos fica perto de 11,8: serve para
    * conferir a escala sem depender de outra referência.
    */
   diametroIrisMm?: number;
   /** Só no método do mapa. */
   sensor?: Sensor;
+  /** Só no método do mapa: o meio do nariz lido no sensor não bateu com o da imagem, e as DNPs saíram pela imagem. */
+  narizPelaImagem?: true;
   quadrosUsados: number;
   quadrosDescartados: number;
 };

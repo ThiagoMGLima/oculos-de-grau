@@ -43,7 +43,7 @@ export function rostoSintetico(opcoes: OpcoesRosto = {}): QuadroBruto {
   const {
     dnpOD = 31,
     dnpOE = 32,
-    distancia = 400,
+    distancia = 300,
     deslocamentoX = 0,
     deslocamentoY = 0,
     rolagem = 0,

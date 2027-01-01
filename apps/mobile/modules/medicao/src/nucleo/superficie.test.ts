@@ -11,8 +11,9 @@ describe('medir pelo mapa de profundidade', () => {
   it.each<OpcoesRosto>([
     {},
     { dnpOD: 29, dnpOE: 33.5 },
-    { distancia: 330 },
-    { distancia: 470 },
+    { distancia: 275 },
+    { distancia: 325 },
+    { distancia: 400 },
     { deslocamentoX: 30, deslocamentoY: -25 },
     { guinada: 7 },
     { guinada: -7, arfagem: 10 },
@@ -39,9 +40,9 @@ describe('medir pelo mapa de profundidade', () => {
     expect(medir({ alturaNariz: 1 })).toBeNull();
   });
 
-  it('1 mm a mais de pálpebra muda a DP em ~0,15 mm', () => {
+  it('1 mm a mais de pálpebra muda a DP em ~0,2 mm', () => {
     const diferenca = medir({ palpebraAFrente: 4 })!.dp - medir({})!.dp;
-    expect(Math.abs(diferenca)).toBeGreaterThan(0.1);
-    expect(Math.abs(diferenca)).toBeLessThan(0.2);
+    expect(Math.abs(diferenca)).toBeGreaterThan(0.15);
+    expect(Math.abs(diferenca)).toBeLessThan(0.25);
   });
 });

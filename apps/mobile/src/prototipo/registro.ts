@@ -36,6 +36,7 @@ export function montarRegistro(dados: {
         dispersaoDp: r.dispersaoDp,
         ...(r.diametroIrisMm !== undefined && { diametroIrisMm: r.diametroIrisMm }),
         ...(r.sensor && { sensor: r.sensor }),
+        ...(r.narizPelaImagem && { narizPelaImagem: true }),
       };
   }
 
