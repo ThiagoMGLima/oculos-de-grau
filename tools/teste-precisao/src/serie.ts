@@ -56,6 +56,11 @@ export type Coluna =
   /** Ponte do nariz e centros das íris pelo MediaPipe, em px da imagem. */
   | 'ponteX'
   | 'ponteY'
+  /** Cantos internos dos olhos pelo MediaPipe, em px da imagem. */
+  | 'cantoODx'
+  | 'cantoODy'
+  | 'cantoOEx'
+  | 'cantoOEy'
   | 'mpODx'
   | 'mpODy'
   | 'mpOEx'
@@ -106,6 +111,8 @@ export type Coluna =
   | 'arkitYOE'
   | 'arkitZOE'
   | `nariz${FatiaDoNariz}`
+  /** DNP do OD com o meio do rosto visto na imagem (ponte e cantos dos olhos), em mm: a reserva do nariz do mapa. */
+  | 'dnpODImagem_mapa'
   | ColunaDeMetodo;
 
 /** Um valor por quadro, ou um só quando é igual em todos (o arquivo fica menor). */

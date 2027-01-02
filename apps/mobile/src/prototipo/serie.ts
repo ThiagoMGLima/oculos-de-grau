@@ -66,6 +66,10 @@ const CASAS: Record<Coluna, number> = {
   rolagem: 2,
   ponteX: 2,
   ponteY: 2,
+  cantoODx: 2,
+  cantoODy: 2,
+  cantoOEx: 2,
+  cantoOEy: 2,
   mpODx: 2,
   mpODy: 2,
   mpOEx: 2,
@@ -115,6 +119,7 @@ const CASAS: Record<Coluna, number> = {
   dnpOD_mapa: 2,
   dnpOE_mapa: 2,
   distancia_mapa: 2,
+  dnpODImagem_mapa: 2,
   dp_profundidade: 2,
   dnpOD_profundidade: 2,
   dnpOE_profundidade: 2,
@@ -163,6 +168,10 @@ function lerLinha({ quadro, medido, medidas, limbos, destino }: QuadroObservado,
     ...rosto.pose,
     ponteX: rosto.ponte.x,
     ponteY: rosto.ponte.y,
+    cantoODx: rosto.cantoOD?.x,
+    cantoODy: rosto.cantoOD?.y,
+    cantoOEx: rosto.cantoOE?.x,
+    cantoOEy: rosto.cantoOE?.y,
     mpODx: rosto.pupilaOD.x,
     mpODy: rosto.pupilaOD.y,
     mpOEx: rosto.pupilaOE.x,
@@ -199,6 +208,7 @@ function lerLinha({ quadro, medido, medidas, limbos, destino }: QuadroObservado,
   FATIAS.forEach((fatia, i) => {
     linha[`nariz${fatia}`] = detalhe?.nariz[i];
   });
+  linha.dnpODImagem_mapa = medidas.mapa?.dnpODImagem;
   for (const metodo of METODOS) {
     const m = medidas[metodo];
     if (!m) continue;

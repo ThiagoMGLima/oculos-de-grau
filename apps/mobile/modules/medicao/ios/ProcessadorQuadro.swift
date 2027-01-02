@@ -101,7 +101,8 @@ final class ProcessadorQuadro {
       ["x": Double(pontos[i].x) * Double(largura), "y": Double(pontos[i].y) * Double(altura)]
     }
     // Índices do MediaPipe Face Landmarker (com íris): 468/473 centros das íris
-    // do olho direito/esquerdo do próprio rosto, 469–472 e 474–477 contornos, 168 ponte.
+    // do olho direito/esquerdo do próprio rosto, 469–472 e 474–477 contornos, 168 ponte,
+    // 133/362 cantos internos dos olhos.
     let normal = orientacao.aplicar(geometria.normal)
     let cima = orientacao.aplicar(geometria.cima)
     quadro["rosto"] = [
@@ -110,6 +111,8 @@ final class ProcessadorQuadro {
       "irisOD": (469...472).map(px),
       "irisOE": (474...477).map(px),
       "ponte": px(168),
+      "cantoOD": px(133),
+      "cantoOE": px(362),
       "pose": [
         "guinada": Self.graus(atan2(normal.x, -normal.z)),
         "arfagem": Self.graus(atan2(normal.y, -normal.z)),

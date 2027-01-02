@@ -243,7 +243,9 @@ describe('sessão de medição', () => {
     const medir = (desvioPx: number) => {
       const sessao = criarSessao({ ...PARAMETROS_PADRAO, quadrosAlvo: 9, preparoMs: 0, escalaConferida: true });
       const quadro = comRecortes({ comMapa: true }, 0.8);
-      quadro.rosto!.ponte.x += desvioPx;
+      // No defeito do aparelho, a ponte e os cantos dos olhos concordam, e o mapa é que destoa.
+      const { ponte, cantoOD, cantoOE } = quadro.rosto!;
+      for (const ponto of [ponte, cantoOD!, cantoOE!]) ponto.x += desvioPx;
       for (let i = 0; i < 9; i++) sessao.adicionar({ ...quadro, t: i * 33 });
       return sessao.resultado().mapa!;
     };

@@ -2,6 +2,7 @@ import type { Ponto3D, Pose } from './tipos';
 
 export const escalar = (p: Ponto3D, k: number): Ponto3D => ({ x: p.x * k, y: p.y * k, z: p.z * k });
 export const subtrair = (a: Ponto3D, b: Ponto3D): Ponto3D => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
+export const meioDe = (a: Ponto3D, b: Ponto3D): Ponto3D => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 });
 export const produtoEscalar = (a: Ponto3D, b: Ponto3D) => a.x * b.x + a.y * b.y + a.z * b.z;
 export const produtoVetorial = (a: Ponto3D, b: Ponto3D): Ponto3D => ({
   x: a.y * b.z - a.z * b.y,

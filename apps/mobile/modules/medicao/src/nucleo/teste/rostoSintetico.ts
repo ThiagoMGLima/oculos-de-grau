@@ -85,6 +85,7 @@ export function rostoSintetico(opcoes: OpcoesRosto = {}): QuadroBruto {
   const pupilaOD = pupila(rotOD);
   const pupilaOE = pupila(rotOE);
 
+  const canto = (x: number) => naCena({ x, y: 0, z: 1 - pupilaAoCentroRotacao });
   const ponte = naCena({ x: 0, y: 0, z: -(ponteAFrente + pupilaAoCentroRotacao) });
 
   // A pose informada sai da direção do rosto já girado, como no ARKit e no MediaPipe.
@@ -117,6 +118,8 @@ export function rostoSintetico(opcoes: OpcoesRosto = {}): QuadroBruto {
       irisOD: contorno(pupilaOD),
       irisOE: contorno(pupilaOE),
       ponte: projetar(ponte),
+      cantoOD: projetar(canto(-18)),
+      cantoOE: projetar(canto(18)),
       pose: {
         guinada: graus(Math.atan2(frente.x, -frente.z)),
         arfagem: graus(Math.atan2(frente.y, -frente.z)),

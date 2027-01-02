@@ -120,6 +120,18 @@ A escala do sensor erra aqui a mesma fração nas duas distâncias; no iPhone is
 - Conferir o nariz custa pouco quando o mapa está certo e evita o pior quando ele está deslocado, mas não substitui achar a causa.
 - A inclinação da cabeça das pessoas é suposta (σ de 5°).
 
+**Linha dos olhos pela média e reserva com os cantos dos olhos** (31/12/2026): 150 pessoas de 240 em diante, 2 tentativas cada, com `DIST=280,450`. As mesmas sessões antes e depois da mudança.
+
+| Situação | DNP a ±0,5 mm | DNP a ±1 mm | Repetir na mesma pessoa (σ da DNP do OD) |
+|---|---|---|---|
+| Sem defeito | 72% → 69% | 97% → 97% | 0,40 → 0,33 mm |
+| Pálpebra σ +1 mm | 53% → 61% | 82% → 93% | 0,90 → 0,56 mm |
+| Mapa 3 mm para o lado | 51% → 55% | 83% → 89% | 0,59 → 0,51 mm |
+| Os dois juntos | 39% → 54% | 74% → 88% | 0,98 → 0,60 mm |
+
+- A margem dos percentuais é de ~8 pontos: sem defeito, não há diferença.
+- A DP é a mesma em todas as linhas (±1 mm em 96% a 98%).
+
 ### Plano `pop`: MediaPipe sozinho
 
 População: 480 medições, 468 aproveitadas.
