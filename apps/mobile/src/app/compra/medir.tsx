@@ -28,7 +28,7 @@ const TEXTO_REPETIR: Record<MotivoRepetir, { motivo: string; dica: string }> = {
   },
   sensor_duvidoso: {
     motivo: 'O sensor do seu celular passou dados que não batem, e a medida não seria confiável.',
-    dica: 'Neste aparelho, medir de novo pode não resolver. O mais seguro é medir numa ótica e informar os valores.',
+    dica: 'Neste aparelho, medir de novo pode não resolver. Se puder, meça em outro iPhone com Face ID.',
   },
   olhos_encobertos: {
     motivo: 'A câmera não conseguiu ver bem o contorno dos seus olhos.',
@@ -150,10 +150,10 @@ export default function TelaMedir() {
         <Aviso tom="primario">💡 {dica}</Aviso>
         {podeDigitar && (
           <Cartao>
-            <Rotulo>Já tem as medidas da ótica?</Rotulo>
+            <Rotulo>Já sabe as suas medidas?</Rotulo>
             <CamposDnp od={dnpOD} oe={dnpOE} aoMudarOD={setDnpOD} aoMudarOE={setDnpOE} />
             <Text style={base.pequeno}>
-              Se ainda não tem, peça a uma ótica para medir a sua DNP: a distância do centro do nariz até cada pupila.
+              Digite a DNP de cada olho: a distância do centro do nariz até cada pupila.
             </Text>
             <Botao titulo="Usar estas medidas" variante="secundario" onPress={usarMedidas} desabilitado={!validas} />
           </Cartao>
@@ -191,7 +191,7 @@ export default function TelaMedir() {
               <Text style={[base.corpo, base.forte]}>{validas ? formatarMm(od + oe) : '–'}</Text>
             </View>
             <Text style={base.pequeno}>
-              ✏️ Toque num valor para ajustar. Se você já tem as medidas da ótica, pode usá-las aqui.
+              ✏️ Toque num valor para ajustar. Se você já sabe as suas medidas, pode usá-las aqui.
             </Text>
             {alteradas && (
               <Aviso tom="primario">
@@ -201,17 +201,11 @@ export default function TelaMedir() {
             )}
           </Cartao>
         )}
-        {resultado?.narizPelaImagem && (
-          <Aviso>
-            Nesta medição, a divisão entre os dois olhos pode errar cerca de 1 mm. Confirme a DNP de cada olho numa
-            ótica antes de encomendar as lentes.
-          </Aviso>
-        )}
         {resultado?.confianca === 'baixa' && (
           // Só acontece pela íris: com o sensor, confiança baixa pede para repetir.
           <Aviso>
-            Sem o sensor de profundidade do Face ID, a medição pode errar alguns milímetros. Confirme as medidas numa
-            ótica antes de encomendar as lentes.
+            Sem o sensor de profundidade do Face ID, a medição pode errar alguns milímetros. Para uma medida mais
+            precisa, meça num iPhone com Face ID.
           </Aviso>
         )}
         <Paragrafo suave>

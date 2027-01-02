@@ -88,9 +88,6 @@ export default function TelaMedidas() {
         ) : (
           <Botao titulo="Já tenho as minhas medidas" variante="texto" onPress={abrirEdicao} />
         )}
-        <Aviso tom="primario">
-          Prefere medir pessoalmente? Você pode medir na ótica e informar os valores depois.
-        </Aviso>
       </Tela>
     );
   }
@@ -127,7 +124,7 @@ export default function TelaMedidas() {
       </Cartao>
 
       {medidas.confianca === 'baixa' && (
-        <Aviso>Esta medição não é confiável o bastante para fazer as lentes. Confirme as medidas numa ótica.</Aviso>
+        <Aviso>Esta medição não é confiável o bastante para fazer as lentes. Meça de novo num iPhone com Face ID.</Aviso>
       )}
 
       {editando ? formulario : <Botao titulo="Editar valores" variante="texto" onPress={abrirEdicao} />}

@@ -91,11 +91,11 @@ Cada transição registra ator (cliente, ótica, sistema, equipe) e momento num 
    - Em cada quadro, a guinada e a arfagem da cabeça são corrigidas na conta (sem isso, 1° de guinada desloca ~0,4 mm de uma DNP para a outra).
    - A linha entre os olhos, de onde sai a divisão em DNPs, é a média entre a leitura das pálpebras e a pose do ARKit (`nivelarOlhos`).
    - As pupilas são refeitas na resolução da câmera, pela borda da íris. O quadro em que a borda não aparece bem, ou em que a íris sai com tamanho impossível, não conta ("Abra mais os olhos"). Também não conta o quadro em que o sensor não leu os olhos.
-4. Conferência do nariz: se o meio do nariz lido no mapa ficar a mais de 1,5 mm do visto na imagem (média entre a ponte do nariz e o meio dos cantos internos dos olhos), a DNP sai pela imagem, a confiança não passa de média e a tela pede para confirmar numa ótica.
+4. Conferência do nariz: se o meio do nariz lido no mapa ficar a mais de 1,5 mm do visto na imagem (média entre a ponte do nariz e o meio dos cantos internos dos olhos), a DNP sai pela imagem e a confiança não passa de média.
 5. Resultado com confiança da medição:
    - **alta**: mapa de profundidade, num modelo de iPhone já conferido com gabarito;
    - **média**: há medida do sensor, mas a escala daquele modelo ainda não foi conferida, ou o nariz do mapa não bateu com o da imagem;
-   - **baixa**: só a íris, medida instável ou sensor com dados que não batem → repetir ou caminho alternativo (medida informada ou medição numa ótica parceira).
+   - **baixa**: só a íris, medida instável ou sensor com dados que não batem → repetir, medir num iPhone com Face ID ou informar medidas que a pessoa já tenha. O app nunca manda medir ou confirmar numa ótica: dispensar essa etapa é o objetivo do produto.
 6. Tela de conferência: o cliente pode alterar dentro de limites realistas. Uma diferença grande gera aviso, e o pedido chega marcado como medida alterada pelo cliente.
 
 Nada disso pega um **erro de escala do aparelho**, que é igual em todos os quadros: só o gabarito pega.

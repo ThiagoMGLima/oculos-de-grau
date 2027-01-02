@@ -92,3 +92,10 @@ No teste sintético (300 sessões de 150 pessoas novas), repetir a medida na mes
 - A DP não muda com nada disto.
 - **Rejeitado: mais pontos do dorso do nariz.** A média de seis pares de pontos do MediaPipe repete pior que a ponte sozinha (0,69 contra 0,53 mm).
 - **O meio dos cantos dos olhos pode não ser o meio do nariz.** Nos rostos sintéticos a diferença é de 0,4 mm (σ); em pessoas pode ser maior. Conferir na calibração.
+
+## Nota de 01/01/2027: sem mandar confirmar numa ótica
+
+O aviso na tela, que pedia para confirmar a DNP numa ótica quando o nariz do mapa não batia com o da imagem, saiu. Dispensar essa etapa é o objetivo do produto.
+
+- Nesse caso a confiança continua no máximo média, e a exportação do protótipo continua marcando que a DNP veio da imagem.
+- **Consequência:** ninguém mais confere a DNP depois do app. Ela precisa passar no teste de precisão antes da primeira venda.
