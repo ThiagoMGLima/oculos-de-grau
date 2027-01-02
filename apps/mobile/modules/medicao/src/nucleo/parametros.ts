@@ -21,6 +21,8 @@ export type Parametros = {
   palpebraAFrenteDaPupilaMm: number;
   /** Quanto a ponte do nariz (landmark 168) fica à frente do plano das pupilas. */
   ponteAFrenteDasPupilasMm: number;
+  /** Quanto os cantos internos dos olhos ficam atrás do plano das pupilas. Vem dos rostos sintéticos (σ de 1,2 mm entre pessoas) e pesa pouco. */
+  cantosAtrasDasPupilasMm: number;
 
   // Checagens em tempo real
   /** Limite de guinada e rolagem. */
@@ -112,6 +114,7 @@ export const PARAMETROS_PADRAO: Parametros = {
   centroOlhoAPupilaMm: 8.5,
   palpebraAFrenteDaPupilaMm: 3,
   ponteAFrenteDasPupilasMm: 12,
+  cantosAtrasDasPupilasMm: 1,
 
   anguloMaximoGraus: 5,
   arfagemMaximaGraus: 10,

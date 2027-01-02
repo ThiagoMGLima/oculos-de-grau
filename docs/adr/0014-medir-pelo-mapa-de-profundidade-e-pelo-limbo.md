@@ -71,3 +71,24 @@ No teste seguinte, num iPhone 13, a medição ficou cansativa: afastar e trazer 
 - "Conferir aparelho" não pega este caso: ele procura uma diferença que muda com a posição do rosto, e um deslocamento fixo passa como alinhado.
 - Para achar a causa, "Conferir aparelho", no protótipo, exporta a **leitura bruta**: o mapa dos olhos e do nariz em até 13 posições do rosto, sem foto. É dado biométrico: fica na memória e só vira arquivo quando a pessoa toca em exportar. A jornada de compra não muda (ADR 0003).
 - **Não descontar 1,6 mm da DP para igualar o EyeMeasure.** Acertaria uma pessoa, sem saber se o erro é da escala do aparelho, da correção para longe ou do próprio EyeMeasure. A foto do gabarito separa a primeira causa das outras.
+
+## Nota de 31/12/2026: a divisão entre os olhos ficou menos sensível
+
+No teste seguinte no iPhone 13, a DP se repetiu bem, mas a DNP variou muito mais entre medições seguidas, sempre com o nariz do mapa recusado. Ou seja, a instabilidade estava na reserva, que dependia de um ponto só (a ponte do nariz) e da distância lida nas pálpebras de cada olho.
+
+- **Linha dos olhos pela média de duas leituras**, pálpebras e pose do ARKit. O nariz fica ~25 mm à frente dessa linha, e cada grau de erro nela passa ~0,4 mm de uma DNP para a outra. Vale também quando o nariz vem do mapa.
+- **Reserva pela ponte e pelos cantos internos dos olhos**, metade cada. Os cantos ficam quase no plano das pupilas e andam menos quando a cabeça vira.
+
+No teste sintético (300 sessões de 150 pessoas novas), repetir a medida na mesma pessoa varia a DNP do OD em:
+
+| Situação | Antes | Depois |
+|---|---|---|
+| Sem defeito | 0,40 mm | 0,33 mm |
+| Pálpebra variando 1 mm a mais (σ) | 0,90 mm | 0,56 mm |
+| Mapa 3 mm para o lado | 0,59 mm | 0,51 mm |
+| Os dois juntos | 0,98 mm | 0,60 mm |
+
+- **Não é a correção da causa.** O nariz do mapa, alinhado, continua sendo a melhor referência: por isso a leitura bruta do aparelho ainda é necessária.
+- A DP não muda com nada disto.
+- **Rejeitado: mais pontos do dorso do nariz.** A média de seis pares de pontos do MediaPipe repete pior que a ponte sozinha (0,69 contra 0,53 mm).
+- **O meio dos cantos dos olhos pode não ser o meio do nariz.** Nos rostos sintéticos a diferença é de 0,4 mm (σ); em pessoas pode ser maior. Conferir na calibração.

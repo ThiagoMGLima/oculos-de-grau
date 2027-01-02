@@ -89,8 +89,9 @@ Cada transição registra ator (cliente, ótica, sistema, equipe) e momento num 
    - Uma falha de menos de meio segundo (piscada, tremida) só pausa a contagem, sem trocar a mensagem.
 3. Captura única, sem afastar o celular (`nucleo/sessao.ts`), com descarte de outliers e uso da mediana. Termina quando os últimos 45 quadros dão a mesma medida no começo, no meio e no fim, com até 1 mm de diferença na DP e em cada DNP. Se não derem, continua sozinha até 120 quadros; no teto, a confiança é baixa.
    - Em cada quadro, a guinada e a arfagem da cabeça são corrigidas na conta (sem isso, 1° de guinada desloca ~0,4 mm de uma DNP para a outra).
+   - A linha entre os olhos, de onde sai a divisão em DNPs, é a média entre a leitura das pálpebras e a pose do ARKit (`nivelarOlhos`).
    - As pupilas são refeitas na resolução da câmera, pela borda da íris. O quadro em que a borda não aparece bem, ou em que a íris sai com tamanho impossível, não conta ("Abra mais os olhos"). Também não conta o quadro em que o sensor não leu os olhos.
-4. Conferência do nariz: se o meio do nariz lido no mapa ficar a mais de 1,5 mm do visto na imagem, a DNP sai pela imagem, a confiança não passa de média e a tela pede para confirmar numa ótica.
+4. Conferência do nariz: se o meio do nariz lido no mapa ficar a mais de 1,5 mm do visto na imagem (média entre a ponte do nariz e o meio dos cantos internos dos olhos), a DNP sai pela imagem, a confiança não passa de média e a tela pede para confirmar numa ótica.
 5. Resultado com confiança da medição:
    - **alta**: mapa de profundidade, num modelo de iPhone já conferido com gabarito;
    - **média**: há medida do sensor, mas a escala daquele modelo ainda não foi conferida, ou o nariz do mapa não bateu com o da imagem;

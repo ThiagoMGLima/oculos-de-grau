@@ -1,7 +1,7 @@
 import type { Parametros } from './parametros';
 import { linhaMediaDoNariz, pontoDaPele, profundidadeDoOlho } from './superficie';
-import type { Intrinsecos, MedidaQuadro, MetodoEscala, Ponto2D, Ponto3D, QuadroBruto } from './tipos';
-import { escalar, produtoEscalar, subtrair, unitario } from './vetores';
+import type { Intrinsecos, MedidaQuadro, MetodoEscala, Ponto2D, Ponto3D, Pose, QuadroBruto } from './tipos';
+import { escalar, frenteDoRosto, meioDe, produtoEscalar, subtrair, unitario } from './vetores';
 
 /**
  * Distância da câmera ao plano das pupilas, em mm, pelo método de escala pedido.
@@ -113,13 +113,48 @@ function medirPeloMapa(quadro: QuadroBruto, parametros: Parametros): MedidaQuadr
   const olhos = olhosNoMapa(quadro, parametros);
   if (!rosto || !mapa || !olhos) return null;
   const { od, oe } = olhos;
-  const dnpOD = linhaMediaDoNariz(mapa, od, oe, rosto.pose);
+  const nivelados = nivelarOlhos(olhos, rosto.pose);
+  const dnpOD = linhaMediaDoNariz(mapa, nivelados.od, nivelados.oe, rosto.pose);
   if (dnpOD === null) return null;
 
   const dp = Math.hypot(oe.x - od.x, oe.y - od.y, oe.z - od.z);
   const distancia = (od.z + oe.z) / 2 - parametros.pupilaAoCentroRotacaoMm;
-  const dnpODImagem = narizNaImagem(quadro, od, oe)?.dnpOD;
-  return { dnpOD, dnpOE: dp - dnpOD, dp, distancia, ...(dnpODImagem !== undefined && { dnpODImagem }) };
+  const dnpODImagem = meioDoRostoNaImagem(quadro, nivelados, parametros);
+  return { dnpOD, dnpOE: dp - dnpOD, dp, distancia, ...(dnpODImagem !== null && { dnpODImagem }) };
+}
+
+/**
+ * Os mesmos olhos, com a linha entre eles na média de duas leituras: a das pálpebras de
+ * cada olho, no mapa, e a da pose do ARKit. O nariz fica ~25 mm à frente dessa linha:
+ * cada grau de erro nela passa ~0,4 mm de uma DNP para a outra, e as duas erram por
+ * motivos diferentes. A DP não muda.
+ */
+export function nivelarOlhos({ od, oe }: { od: Ponto3D; oe: Ponto3D }, pose: Pose) {
+  const d = subtrair(oe, od);
+  const frente = frenteDoRosto(pose);
+  // Quanto um olho estaria mais longe que o outro com a linha deles perpendicular à frente do rosto.
+  const desnivel = -(d.x * frente.x + d.y * frente.y) / frente.z;
+  const metade = escalar(unitario({ ...d, z: (d.z + desnivel) / 2 }), Math.hypot(d.x, d.y, d.z) / 2);
+  const meio = meioDe(od, oe);
+  return {
+    od: subtrair(meio, metade),
+    oe: { x: meio.x + metade.x, y: meio.y + metade.y, z: meio.z + metade.z },
+  };
+}
+
+/**
+ * DNP do OD pelo que se vê na imagem, para quando o nariz do mapa não serve: a média
+ * entre a ponte do nariz e o meio dos cantos internos dos olhos. Os dois erram por
+ * motivos diferentes, e os cantos quase não andam quando a cabeça vira.
+ */
+function meioDoRostoNaImagem(quadro: QuadroBruto, { od, oe }: { od: Ponto3D; oe: Ponto3D }, parametros: Parametros) {
+  const { rosto, intrinsecos } = quadro;
+  const ponte = narizNaImagem(quadro, od, oe)?.dnpOD;
+  if (!rosto?.cantoOD || !rosto.cantoOE) return ponte ?? null;
+  const z = (od.z + oe.z) / 2 - parametros.pupilaAoCentroRotacaoMm + parametros.cantosAtrasDasPupilasMm;
+  const [a, b] = [rosto.cantoOD, rosto.cantoOE].map((canto) => escalar(reta(canto, intrinsecos), z));
+  const cantos = produtoEscalar(subtrair(meioDe(a, b), od), unitario(subtrair(oe, od)));
+  return ponte === undefined ? cantos : (ponte + cantos) / 2;
 }
 
 /** A ponte do nariz vista na imagem, com a profundidade do mapa: a DNP do OD e a posição dela na cena. */

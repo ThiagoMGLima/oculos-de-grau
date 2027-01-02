@@ -37,6 +37,12 @@ export type RostoBruto = {
   irisOE: [Ponto2D, Ponto2D, Ponto2D, Ponto2D];
   /** Ponte do nariz, entre os olhos (landmark 168). */
   ponte: Ponto2D;
+  /**
+   * Cantos internos dos olhos (landmarks 133 e 362). Ficam quase no plano das pupilas:
+   * o meio deles anda menos que a ponte quando a cabeça vira.
+   */
+  cantoOD?: Ponto2D;
+  cantoOE?: Ponto2D;
   pose: Pose;
   /** Abertura de cada olho, 0 (fechado) a 1 (aberto): 1 − blendshape eyeBlink. */
   aberturaOD: number;
@@ -147,7 +153,7 @@ export type MedidaQuadro = {
   dnpOD: number;
   dnpOE: number;
   dp: number;
-  /** Só no método do mapa: a DNP do OD com o meio do nariz visto na imagem, para conferir o do mapa. */
+  /** Só no método do mapa: a DNP do OD com o meio do rosto visto na imagem, para conferir o do mapa. */
   dnpODImagem?: number;
   /** Distância estimada da câmera ao plano das pupilas, em mm. */
   distancia: number;

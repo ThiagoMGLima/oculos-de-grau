@@ -1,5 +1,5 @@
 import { mediana } from './agregacao';
-import { reta } from './geometria';
+import { nivelarOlhos, reta } from './geometria';
 import type { Parametros } from './parametros';
 import { linhaMediaDoNariz, profundidadeDoOlho } from './superficie';
 import type { Ponto2D, QuadroBruto } from './tipos';
@@ -38,7 +38,8 @@ export function detalharMapa({ rosto, mapa, intrinsecos }: QuadroBruto, parametr
   const oe = ler(rosto.pupilaOE);
   let nariz: (number | null)[] = [];
   if (od.centro && oe.centro) {
-    linhaMediaDoNariz(mapa, od.centro, oe.centro, rosto.pose, (porFatia) => {
+    const nivelados = nivelarOlhos({ od: od.centro, oe: oe.centro }, rosto.pose);
+    linhaMediaDoNariz(mapa, nivelados.od, nivelados.oe, rosto.pose, (porFatia) => {
       nariz = porFatia;
     });
   }

@@ -115,7 +115,8 @@ export function montarQuadro(entrada: {
     [px(inicio), px(inicio + 1), px(inicio + 2), px(inicio + 3)] as [Ponto2D, Ponto2D, Ponto2D, Ponto2D];
 
   // Índices do Face Landmarker com íris: 468/473 centros das íris do olho
-  // direito/esquerdo do próprio rosto, 469–472 e 474–477 contornos, 168 ponte.
+  // direito/esquerdo do próprio rosto, 469–472 e 474–477 contornos, 168 ponte,
+  // 133/362 cantos internos dos olhos.
   const pupilaOD = px(468);
   const pupilaOE = px(473);
   const rosto: RostoBruto = {
@@ -124,6 +125,8 @@ export function montarQuadro(entrada: {
     irisOD: contorno(469),
     irisOE: contorno(474),
     ponte: px(168),
+    cantoOD: px(133),
+    cantoOE: px(362),
     pose: calcularPose(saida.facialTransformationMatrixes?.[0], pupilaOD, pupilaOE),
     // Os blendshapes *Right/*Left são do lado do próprio rosto, como OD/OE.
     aberturaOD: 1 - (blendshape(saida, 'eyeBlinkRight') ?? 0),

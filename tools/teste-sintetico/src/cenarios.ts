@@ -51,6 +51,7 @@ const CENARIOS: Record<string, Defeito> = {
   'base, sem conferir o nariz': SEM_CONFERIR_NARIZ,
   'mapa 3 mm para o lado': {lado: 3},
   'idem, sem conferir o nariz': {lado: 3, ...SEM_CONFERIR_NARIZ},
+  'mapa 3 mm para o lado e pálpebra σ +1 mm': {lado: 3, sigmaPalpebra: 1},
 };
 
 let semente = 11;
@@ -97,6 +98,9 @@ function quadroDoAparelho(x: any, c: any, e: ErroSessao, ar: {z: number; gui: nu
   q.rosto!.pose = {guinada: x.v.gui * (d.ganhoGuinada ?? 1) + ar.gui, arfagem: x.v.arf + ar.arf, rolagem: q.rosto!.pose.rolagem};
   const olho = (v: any) => ({x: 0, y: 0, z: v.z + PARAMETROS_PADRAO.centroOlhoAPupilaMm + ar.z});
   q.profundidade = {olhoOD: olho(x.v.pupOD), olhoOE: olho(x.v.pupOE)};
+  // Rodadas renderizadas antes de os cantos dos olhos entrarem no quadro: saem da lista completa de pontos.
+  const ponto = (i: number) => ({x: x.lm[2 * i], y: x.lm[2 * i + 1]});
+  if (x.lm) Object.assign(q.rosto!, {cantoOD: ponto(133), cantoOE: ponto(362)});
   q.mapa = mapaComRuido(x.rec.prof, x, c, e, d);
   const cinza = (o: Recorte) => ({...o, pixels: Buffer.from(o.b64, 'base64')});
   q.recortes = {od: cinza(x.rec.od), oe: cinza(x.rec.oe)};
@@ -226,11 +230,11 @@ async function principal() {
       resumir(n, aceitas);
       console.log(`   sessões ${v.length} | cabeça fora do limite ${v.length - m.length} | baixa ${m.length - aceitas.length} | média ${m.filter((x) => x.conf === 'media').length} | alta ${m.filter((x) => x.conf === 'alta').length}`);
       if (n.startsWith('mapa 5%')) for (const [a, b] of [[0, 10], [10, 99]]) resumir(`   rosto a ${a}–${b} mm do centro`, aceitas.filter((x) => Math.abs(x.x) >= a && Math.abs(x.x) < b));
+      const pares = [...Map.groupBy(aceitas, (x) => x.id).values()].filter((v) => v.length === 2);
+      const repetir = (campo: 'dp' | 'od' | 'oe') => Math.sqrt(media(pares.map(([a, b]) => (a[campo] - b[campo]) ** 2)) / 2).toFixed(2);
+      if (pares.length) console.log(`   repetir a medida na mesma pessoa: σ da DP ${repetir('dp')} mm, da DNP ${repetir('od')} (OD) e ${repetir('oe')} (OE) (${pares.length} pares)`);
       if (n !== 'base') continue;
       contraPupilometro(aceitas);
-      const vezes = Map.groupBy(aceitas, (x) => x.id);
-      const pares = [...vezes.values()].filter((v) => v.length === 2).map(([a, b]) => a.dp - b.dp);
-      if (pares.length) console.log(`   repetir a medida na mesma pessoa: σ da DP ${(desvio(pares) / Math.SQRT2).toFixed(2)} mm (${pares.length} pares)`);
       resumir('   recusadas (baixa)', m.filter((x) => x.conf === 'baixa'));
       for (const [a, b] of [[0, 1.5], [1.5, 3], [3, 4], [4, 9]]) resumir(`   guinada ${a} a ${b}°`, aceitas.filter((x) => Math.abs(x.gui) >= a && Math.abs(x.gui) < b));
       for (const [a, b] of [[0, 380], [380, 420], [420, 999]]) resumir(`   distância ${a} a ${b} mm`, aceitas.filter((x) => x.dist >= a && x.dist < b));

@@ -23,6 +23,8 @@ function comoMediaPipe(quadro: QuadroBruto, piscadas = { direita: 0, esquerda: 0
   rosto.irisOD.forEach((p, i) => (pontos[469 + i] = norm(p)));
   rosto.irisOE.forEach((p, i) => (pontos[474 + i] = norm(p)));
   pontos[168] = norm(rosto.ponte);
+  pontos[133] = norm(rosto.cantoOD!);
+  pontos[362] = norm(rosto.cantoOE!);
   return {
     faceLandmarks: [pontos],
     faceBlendshapes: [
